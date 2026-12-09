@@ -1,3 +1,10 @@
+## [0.42.5](https://github.com/semirov/tg-bot/compare/v0.42.4...v0.42.5) (2026-12-09)
+
+
+### Bug Fixes
+
+* **bot:** TGB-129 - ack callbacks while they wait in the per-chat lane ([91b4a32](https://github.com/semirov/tg-bot/commit/91b4a3225de51a5eeec1d74eeb85b5950bfce125))
+
 ## [0.42.4](https://github.com/semirov/tg-bot/compare/v0.42.3...v0.42.4) (2026-11-09)
 
 
