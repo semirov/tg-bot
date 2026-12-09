@@ -7,6 +7,7 @@ import { Logger } from '@nestjs/common';
 import { Bot, BotError, GrammyError, HttpError, session } from 'grammy';
 import { NextFunction } from 'grammy/out/composer';
 import { BaseConfigService } from '../../config/base-config.service';
+import { earlyCallbackAck } from '../../../shared/grammy/callback-ack';
 import { BotContext, SessionDataInterface } from '../interfaces/bot-context.interface';
 import { SessionManagerService } from '../session/session-manager.service';
 import { BotConfigMiddleware } from './bot-config.middleware';
@@ -57,7 +58,16 @@ export const BOT_PROVIDER = {
     configMiddleware: BotConfigMiddleware,
     sessionManagerService: SessionManagerService
   ) => {
-    const bot = new Bot(config.botToken, { client: { environment: config.tgEnv } });
+    // Bounded Bot API attempt instead of the 500 s default (TGB-129). This
+    // number bounds ONE attempt only: auto-retry keeps retrying a transport
+    // failure (grammY re-wraps it as HttpError) with growing backoff, so the
+    // per-chat lane can still be held for a long time. User clicks are
+    // protected by earlyCallbackAck below, not by this number.
+    // Measured prod uplink on 2026-12-09: 57,909,180 B/s (463 Mbps), so the
+    // 45 MB parser `sendVideo` upload needs ~0.8 s of network time against it.
+    const bot = new Bot(config.botToken, {
+      client: { environment: config.tgEnv, timeoutSeconds: 120 },
+    });
 
     installResiliencePlugins(bot, process.env.NODE_ENV);
 
@@ -82,13 +92,15 @@ export const BOT_PROVIDER = {
       console.error(e);
     });
 
-    bot.use(
-      sequentialize((ctx) => {
-        const chat = ctx.chat?.id.toString();
-        const user = ctx.from?.id.toString();
-        return [chat, user].filter((con) => con !== undefined);
-      })
-    );
+    const gate = sequentialize<BotContext>((ctx) => {
+      const chat = ctx.chat?.id.toString();
+      const user = ctx.from?.id.toString();
+      return [chat, user].filter((con) => con !== undefined);
+    });
+
+    // The ack escapes the per-chat lane, but not a slow handler: the gate
+    // clears the fallback timer as soon as it lets the update through (TGB-129).
+    bot.use(earlyCallbackAck(gate));
 
     bot.use(configMiddleware.configMiddleware());
 

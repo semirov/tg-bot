@@ -2,6 +2,7 @@ const mockBotUse = jest.fn();
 const mockBotCatch = jest.fn();
 const mockBotErrorBoundary = jest.fn();
 const mockSetMyCommands = jest.fn();
+const mockAckMiddleware = jest.fn();
 
 jest.mock('grammy', () => {
   const actual = jest.requireActual('grammy');
@@ -28,11 +29,15 @@ jest.mock('@grammyjs/storage-typeorm', () => ({
     this.options = options;
   }),
 }));
+jest.mock('../../../shared/grammy/callback-ack', () => ({
+  earlyCallbackAck: jest.fn(() => mockAckMiddleware),
+}));
 
 import { Logger } from '@nestjs/common';
 import { Bot, session, BotError, GrammyError, HttpError } from 'grammy';
 import { run, sequentialize } from '@grammyjs/runner';
 import { TypeormAdapter } from '@grammyjs/storage-typeorm';
+import { earlyCallbackAck } from '../../../shared/grammy/callback-ack';
 import { BOT, BOT_PROVIDER, installResiliencePlugins } from './bot.provider';
 
 function setup() {
@@ -60,7 +65,9 @@ describe('BOT_PROVIDER', () => {
     const mocks = setup();
     const bot = await runFactory(mocks);
 
-    expect(Bot).toHaveBeenCalledWith('123:ABC', { client: { environment: 'test' } });
+    expect(Bot).toHaveBeenCalledWith('123:ABC', {
+      client: { environment: 'test', timeoutSeconds: 120 },
+    });
     expect(bot).toBe((Bot as unknown as jest.Mock).mock.instances[0]);
     expect(run).toHaveBeenCalledWith(bot);
 
@@ -125,6 +132,21 @@ describe('BOT_PROVIDER', () => {
       expect(callback({ chat: { id: 10 } })).toEqual(['10']);
       expect(callback({ from: { id: 20 } })).toEqual(['20']);
       expect(callback({})).toEqual([]);
+    });
+  });
+
+  describe('порядок мидлварей', () => {
+    it('регистрирует earlyCallbackAck(gate) как первую мидлварь и передаёт в неё sequentialize', async () => {
+      await runFactory();
+
+      const gate = (sequentialize as unknown as jest.Mock).mock.results[0].value;
+
+      expect(earlyCallbackAck).toHaveBeenCalledTimes(1);
+      expect(earlyCallbackAck).toHaveBeenCalledWith(gate);
+      expect(sequentialize).toHaveBeenCalledTimes(1);
+      expect(mockBotUse.mock.calls[0][0]).toBe(mockAckMiddleware);
+      // The ack wrapper owns the gate, so sequentialize is not registered directly.
+      expect(mockBotUse.mock.calls.map((call) => call[0])).not.toContain(gate);
     });
   });
 

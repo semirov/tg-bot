@@ -28,6 +28,20 @@ const PHOTO = [
   { file_unique_id: 'big', file_id: 'b', width: 2, height: 2 },
 ];
 
+/** Telegram's answer to a callback ack that arrived too late (TGB-129). */
+function expiredQueryError(): GrammyError {
+  return new GrammyError(
+    "Call to 'answerCallbackQuery' failed!",
+    {
+      ok: false,
+      error_code: 400,
+      description: 'query is too old and response timeout expired or query ID is invalid',
+    },
+    'answerCallbackQuery',
+    {}
+  );
+}
+
 function makeCtx(over: any = {}): any {
   const ctx: any = {
     me: { id: 999 },
@@ -1257,6 +1271,21 @@ describe('UserPostManagementService', () => {
       expect(ctx.answerCallbackQuery).toHaveBeenCalledTimes(1);
     });
 
+    it('«Одобрить» пишет пост, даже когда ack уже истёк (TGB-129)', async () => {
+      const h = createHarness();
+      h.userRequestRepo.findOne.mockResolvedValue({ id: 5 });
+      const ctx = makeCtx();
+      ctx.answerCallbackQuery.mockRejectedValue(expiredQueryError());
+
+      await build(h).approve(ctx);
+
+      expect(h.userRequestRepo.update).toHaveBeenCalledWith(
+        { id: 5 },
+        expect.objectContaining({ isApproved: true, moderatedAt: expect.any(Date) })
+      );
+      expect(ctx.menu.nav).toHaveBeenCalledWith(PostModerationMenusEnum.APPROVAL);
+    });
+
     it('«Одобрить» без прав ничего не делает', async () => {
       const h = createHarness();
       h.userService.checkPermission.mockReturnValue(false);
@@ -1289,6 +1318,25 @@ describe('UserPostManagementService', () => {
       );
       expect(ctx.menu.nav).toHaveBeenCalledWith(PostModerationMenusEnum.REJECT);
       expect(ctx.answerCallbackQuery).toHaveBeenCalledTimes(1);
+    });
+
+    it('«Отклонить» пишет решение, даже когда ack уже истёк (TGB-129)', async () => {
+      const h = createHarness();
+      h.userRequestRepo.findOne.mockResolvedValue({
+        id: 5,
+        originalMessageId: 11,
+        user: { id: 42 },
+      });
+      const ctx = makeCtx();
+      ctx.answerCallbackQuery.mockRejectedValue(expiredQueryError());
+
+      await build(h).reject(ctx);
+
+      expect(h.userRequestRepo.update).toHaveBeenCalledWith(
+        { id: 5 },
+        expect.objectContaining({ isApproved: false, moderatedAt: expect.any(Date) })
+      );
+      expect(ctx.menu.nav).toHaveBeenCalledWith(PostModerationMenusEnum.REJECT);
     });
 
     it('«Отклонить» без фото не пишет fileUniqueId', async () => {

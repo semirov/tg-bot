@@ -821,7 +821,8 @@ export class UserPostManagementService implements OnModuleInit {
     const menu = new Menu<BotContext>(PostModerationMenusEnum.MODERATION, { autoAnswer: false })
       .text(UserPostFormatter.APPROVE_LABEL, async (ctx) => {
         // TGB-117: отвечаем сразу, чтобы спиннер не висел на действиях ниже.
-        await ctx.answerCallbackQuery();
+        // TGB-129: an expired ack must not gate the approval write.
+        await ctx.answerCallbackQuery().catch(() => undefined);
         if (this.userService.checkPermission(ctx, UserPermissionEnum.IS_BASE_MODERATOR)) {
           await this.onModeratorApprovalActions(ctx);
           ctx.menu.nav(PostModerationMenusEnum.APPROVAL);
@@ -829,7 +830,8 @@ export class UserPostManagementService implements OnModuleInit {
       })
       .text(UserPostFormatter.REJECT_LABEL, async (ctx) => {
         // TGB-117: отвечаем сразу, чтобы спиннер не висел на действиях ниже.
-        await ctx.answerCallbackQuery();
+        // TGB-129: an expired ack must not gate the reject write.
+        await ctx.answerCallbackQuery().catch(() => undefined);
         if (this.userService.checkPermission(ctx, UserPermissionEnum.IS_BASE_MODERATOR)) {
           await this.onModeratorRejectActions(ctx);
           ctx.menu.nav(PostModerationMenusEnum.REJECT);
