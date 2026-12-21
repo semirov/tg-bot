@@ -261,16 +261,47 @@ describe.each(MODES)('YearResultsAiNarrator [$name]', (mode) => {
     if (mode.name === 'general') {
       expect(text!.startsWith('<b>Итоги 2024 года</b>\n\n')).toBe(true);
       expect(text).toContain('<b>Главное за год</b>');
-      expect(text).toContain('• Обсерватория нашла <b>7</b> постов: это <b>17%</b> всех публикаций года.');
-      expect(text).toContain('• Авторы предложили <b>20</b> постов, а в канал попало <b>10</b> из них.');
+      expect(text).toContain('• Обсерватория нашла <b>7</b> постов: это <b>17%</b> всех публикаций года');
+      expect(text).toContain('• Авторы предложили <b>20</b> постов, а в канал попало <b>10</b> из них');
       expect(text).toContain('В <b>2024</b> году наш канал выпустил <b>42</b> поста');
       expect(text!.endsWith('#итоги_года')).toBe(true);
     } else {
       expect(text!.startsWith('<b>Твои итоги 2024 года</b>\n\n')).toBe(true);
       expect(text).toContain('<b>Главное за год</b>');
-      expect(text).toContain('• Ты был активен <b>3</b> дня, а самая длинная серия: <b>2</b> дня подряд.');
-      expect(text).toContain('• Процент одобрения: <b>50%</b>, а среднее время до публикации: <b>10</b> часов.');
+      expect(text).toContain('• Ты был активен <b>3</b> дня, а самая длинная серия: <b>2</b> дня подряд');
+      expect(text).toContain('• Процент одобрения: <b>50%</b>, а среднее время до публикации: <b>10</b> часов');
       expect(text!.endsWith('Спасибо, что был со мной в этом году')).toBe(true);
+    }
+  });
+
+  it('убирает завершающие точки из полей модели, сохраняя точки внутри предложений', async () => {
+    const base = mode.valid();
+    const twoSentenceIntro =
+      mode.name === 'general'
+        ? 'В **2024** году наш канал выпустил **42** поста. Год получился тёплым, мемным и живым.  '
+        : 'Твой **2024** год получился ярким. Ты предложил **10** постов, и **5** из них попали в канал.  ';
+    const completeJson = jest.fn().mockResolvedValue({
+      ...base,
+      intro: twoSentenceIntro,
+      highlights: base.highlights.map((line: string) => `${line}...  `),
+      outro: `${base.outro}. .  `,
+    });
+    const narrator = makeNarrator(completeJson);
+
+    const text = await mode.run(narrator);
+
+    expect(text).not.toBeNull();
+    if (mode.name === 'general') {
+      expect(text).toContain(
+        'В <b>2024</b> году наш канал выпустил <b>42</b> поста. Год получился тёплым, мемным и живым\n'
+      );
+    } else {
+      expect(text).toContain(
+        'Твой <b>2024</b> год получился ярким. Ты предложил <b>10</b> постов, и <b>5</b> из них попали в канал\n'
+      );
+    }
+    for (const line of text!.split('\n')) {
+      expect(line.trimEnd().endsWith('.')).toBe(false);
     }
   });
 
@@ -395,6 +426,31 @@ describe.each(MODES)('YearResultsAiNarrator [$name]', (mode) => {
     expect(completeJson).toHaveBeenCalledTimes(2);
     expect(completeJson.mock.calls[1][1]).toContain('dash:outro');
     expect(warnText(warnSpy)).toContain('dash:outro');
+  });
+
+  it('повторяет генерацию после клише и возвращает валидный текст', async () => {
+    const withCliche = { ...mode.valid(), outro: `${mode.valid().outro} Спойлер: год был ярким.` };
+    const completeJson = jest.fn().mockResolvedValueOnce(withCliche).mockResolvedValueOnce(mode.valid());
+    const narrator = makeNarrator(completeJson);
+    const warnSpy = jest.spyOn(Logger.prototype, 'warn');
+
+    const text = await mode.run(narrator);
+
+    expect(text).not.toBeNull();
+    expect(completeJson).toHaveBeenCalledTimes(2);
+    expect(completeJson.mock.calls[1][1]).toContain('cliche:outro');
+    expect(warnText(warnSpy)).toContain('cliche:outro');
+  });
+
+  it('возвращает null, если клише повторяется в обеих попытках', async () => {
+    const withCliche = { ...mode.valid(), outro: `${mode.valid().outro} Пора подвести итоги.` };
+    const completeJson = jest.fn().mockResolvedValue(withCliche);
+    const narrator = makeNarrator(completeJson);
+    const warnSpy = jest.spyOn(Logger.prototype, 'warn');
+
+    await expect(mode.run(narrator)).resolves.toBeNull();
+    expect(completeJson).toHaveBeenCalledTimes(YEAR_RESULTS_AI_ATTEMPTS);
+    expect(warnText(warnSpy)).toContain('cliche:outro');
   });
 
   describe('валидация ответа модели', () => {
@@ -522,11 +578,22 @@ describe.each(MODES)('YearResultsAiNarrator [$name]', (mode) => {
       ['среднее тире (en dash)', '\u2013'],
     ])('отклоняет %s в выводе модели', (_name, dash) =>
       expectRejected({ ...base(), outro: `${base().outro} ${dash} вот так.` }, 'dash:outro'));
+    it.each([
+      ['уютный уголок', 'Наш уютный уголок стал ярче.'],
+      ['спойлер', 'Спойлер: мемов было много.'],
+      ['год подходит к концу', 'Год подходит к концу.'],
+      ['пора подвести итоги', 'Пора подвести итоги.'],
+      ['год пролетел незаметно', 'Год пролетел незаметно.'],
+      ['как один день', 'Год пролетел как один день.'],
+      ['давайте вспомним', 'Давайте вспомним этот год.'],
+    ])('отклоняет штамп %s в выводе модели', (_name, phrase) =>
+      expectRejected({ ...base(), outro: `${base().outro} ${phrase}` }, 'cliche:outro'));
 
     // Заглушки
     it.each(['{имя}', 'undefined', 'null', 'NaN', '...'])(
       'отклоняет заглушку %s',
-      (token) => expectRejected({ ...base(), outro: `${base().outro} ${token}` }, 'placeholder')
+      (token) =>
+        expectRejected({ ...base(), outro: `${base().outro} ${token} конец` }, 'placeholder')
     );
 
     // Язык и санитария
@@ -590,6 +657,18 @@ describe('YearResultsAiNarrator факты промпта', () => {
     expect(system).toContain('Не используй длинные тире');
     expect(system).toContain('лёгкие шутки');
     expect(system).toContain('расслабленный');
+    expect(system).toContain('Пиши как живой человек');
+    expect(system).toContain('Запрещены штампы');
+    expect(system).toContain('уютный уголок');
+    expect(system).toContain('спойлер');
+    expect(system).toContain('год подходит к концу');
+    expect(system).toContain('пора подвести итоги');
+    expect(system).toContain('год пролетел незаметно');
+    expect(system).toContain('как один день');
+    expect(system).toContain('давайте вспомним');
+    expect(system).toContain('сон админа');
+    expect(system).toContain('ирония над самими цифрами');
+    expect(system).toContain('Не ставь точку в конце пунктов и абзацев');
     expect(prompt).toContain('"totalProposed":10');
     expect(prompt).toContain('"totalPublished":5');
     expect(prompt).toContain('"firstProposalDate":"1 января"');
@@ -764,6 +843,21 @@ describe('YearResultsAiNarrator факты промпта', () => {
     expect(completeJson.mock.calls[0][1]).not.toContain('"firstProposalDate"');
     expect(completeJson.mock.calls[0][1]).not.toContain('"mostProductiveDay"');
     expect(completeJson.mock.calls[0][1]).not.toContain('"averageTimeToPublicationText"');
+  });
+
+  it.each(MODES)('промпт [$name] требует живой текст без штампов и выдуманных деталей', async (mode) => {
+    const completeJson = jest.fn().mockResolvedValue(null);
+    const narrator = makeNarrator(completeJson);
+
+    await mode.run(narrator);
+
+    const system = completeJson.mock.calls[0][0];
+    expect(system).toContain('Пиши как живой человек');
+    expect(system).toContain('Запрещены штампы');
+    expect(system).toContain('сон админа');
+    expect(system).toContain('ирония над самими цифрами');
+    expect(system).toContain('Не используй длинные тире');
+    expect(system).toContain('Не ставь точку в конце пунктов и абзацев');
   });
 
   it('экранирует & в тексте модели перед bold-разметкой', async () => {

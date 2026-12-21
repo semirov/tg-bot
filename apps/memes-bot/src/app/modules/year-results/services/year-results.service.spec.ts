@@ -671,7 +671,7 @@ describe('YearResultsService.formatGeneralStatistics', () => {
     const text = h.service.formatGeneralStatistics(zeroGeneral(), []);
 
     expect(text).toContain('Итоги 2024 года');
-    expect(text).toContain('Опубликовано <b>0</b> постов.');
+    expect(text).toContain('Опубликовано <b>0</b> постов');
     expect(text).not.toContain('обсерваторией');
     expect(text).not.toContain('Пользователи предложили');
     expect(text.endsWith('#итоги_года')).toBe(true);
@@ -907,7 +907,7 @@ describe('YearResultsService.formatGeneralStatisticsForChannel', () => {
 
     expect(text).toContain('<b>Итоги 2024 года</b>');
     expect(text).toContain('<b>Главное за год</b>');
-    expect(text).toContain('• Авторы предложили <b>20</b> постов, а в канал попало <b>10</b> из них.');
+    expect(text).toContain('• Авторы предложили <b>20</b> постов, а в канал попало <b>10</b> из них');
     expect(text.endsWith('#итоги_года')).toBe(true);
     expect(deepseek.completeJson).toHaveBeenCalledWith(
       expect.any(String),

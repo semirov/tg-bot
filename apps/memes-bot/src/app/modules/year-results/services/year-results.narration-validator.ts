@@ -41,6 +41,16 @@ const MAX_HIGHLIGHTS = 6;
 const UNICODE_LETTER_PATTERN = new RegExp('\\p{L}', 'gu');
 /** Эмодзи/пиктограммы, variation selectors и ZWJ-последовательности. */
 const EMOJI_PATTERN = new RegExp('(?:\\p{Extended_Pictographic}|\\uFE0E|\\uFE0F|\\u200D|\\u20E3)', 'u');
+/** Запрещённые штампы и клише в тексте модели (с учётом русских словоформ). */
+const CLICHE_PATTERNS: RegExp[] = [
+  /уютн[а-яё]*\s+угол(?:ок|к[а-яё]*)/,
+  /спойлер[а-яё]*/,
+  /подходит\s+к\s+концу/,
+  /пора\s+под(?:вести|водить)\s+итоги/,
+  /пролетел[а-яё]*\s+незаметно/,
+  /как\s+один\s+день/,
+  /дава(?:йте|й)\s+вспомним/,
+];
 
 /** Экранирует спецсимволы Telegram HTML. */
 export function escapeTelegramHtml(text: string): string {
@@ -106,7 +116,9 @@ export function normalizeNarrationContent(
     if (hasDisallowedControlChars(value)) {
       issues.push(`control-characters:${field}`);
     }
-    const normalized = normalizeNarrationWhitespace(value);
+    // Точки в конце пунктов/абзацев не ставим: срезаем завершающие точки и
+    // пробелы, внутренние точки предложений остаются.
+    const normalized = normalizeNarrationWhitespace(value).replace(/[\s.]+$/, '');
     if (!normalized) {
       issues.push(`empty-field:${field}`);
       return null;
@@ -194,6 +206,10 @@ export function validateNarrationContent(
     }
     if (/[\u2013\u2014]/.test(text)) {
       issues.push(`dash:${label}`);
+    }
+    const lowerText = text.toLowerCase();
+    if (CLICHE_PATTERNS.some((pattern) => pattern.test(lowerText))) {
+      issues.push(`cliche:${label}`);
     }
   }
 
@@ -303,6 +319,11 @@ export function validateAssembledMessage(
   issues.push(...findHtmlIssues(message));
   if (message.includes('**')) {
     issues.push('markdown-leftover');
+  }
+  for (const line of message.split('\n')) {
+    if (line.trimEnd().endsWith('.')) {
+      issues.push('trailing-period');
+    }
   }
   return issues;
 }

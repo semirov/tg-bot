@@ -99,6 +99,32 @@ describe('year-results.narration-validator helpers', () => {
         outro: 'Пока',
       });
     });
+
+    it('срезает завершающие точки и пробелы, сохраняя внутренние точки', () => {
+      const result = normalizeNarrationContent(
+        {
+          intro: 'Первое. Второе. .  ',
+          highlights: ['Раз.', 'Два!', 'Три?  '],
+          outro: 'Пока...',
+        },
+        LIMITS
+      );
+      expect(result.issues).toEqual([]);
+      expect(result.content).toEqual({
+        intro: 'Первое. Второе',
+        highlights: ['Раз', 'Два!', 'Три?'],
+        outro: 'Пока',
+      });
+    });
+
+    it('отклоняет поле из одних точек как пустое', () => {
+      const result = normalizeNarrationContent(
+        { intro: '...', highlights: ['раз', 'два', 'три'], outro: 'Пока' },
+        LIMITS
+      );
+      expect(result.issues).toContain('empty-field:intro');
+      expect(result.content).toBeNull();
+    });
   });
 
   describe('validateNarrationContent markdown leftovers', () => {
@@ -127,6 +153,44 @@ describe('year-results.narration-validator helpers', () => {
         { facts: {}, requiredNumbers: [], limits: LIMITS }
       );
       expect(issues).toContain('dash:highlight-2');
+    });
+  });
+
+  describe('validateNarrationContent cliches', () => {
+    it.each([
+      ['уютный уголок', 'Наш уютный уголок стал ярче.'],
+      ['уютного уголка', 'Для нашего уютного уголка это рекорд.'],
+      ['спойлер', 'Спойлер: мемов было много.'],
+      ['спойлер в верхнем регистре', 'СПОЙЛЕР: год был ярким.'],
+      ['год подходит к концу', 'Год подходит к концу.'],
+      ['пора подвести итоги', 'Пора подвести итоги.'],
+      ['пора подводить итоги', 'Пора подводить итоги.'],
+      ['год пролетел незаметно', 'Год пролетел незаметно.'],
+      ['как один день', 'Год пролетел как один день.'],
+      ['давайте вспомним', 'Давайте вспомним этот год.'],
+      ['давай вспомним', 'Давай вспомним, что было.'],
+    ])('отклоняет штамп %s', (_name, phrase) => {
+      const issues = validateNarrationContent(
+        {
+          intro: 'Привет',
+          highlights: ['Раз', 'Два', 'Три'],
+          outro: phrase,
+        },
+        { facts: {}, requiredNumbers: [], limits: LIMITS }
+      );
+      expect(issues).toContain('cliche:outro');
+    });
+
+    it('не отклоняет слово «итоги» само по себе', () => {
+      const issues = validateNarrationContent(
+        {
+          intro: 'Итоги года получились интересными.',
+          highlights: ['Раз', 'Два', 'Три'],
+          outro: 'Пока',
+        },
+        { facts: {}, requiredNumbers: [], limits: LIMITS }
+      );
+      expect(issues).not.toContain('cliche:intro');
     });
   });
 
@@ -172,6 +236,11 @@ describe('year-results.narration-validator helpers', () => {
       expect(validateAssembledMessage('<b>ок</b> ****', context)).toContain(
         'markdown-leftover'
       );
+    });
+
+    it('ловит строки собранного сообщения с точкой в конце', () => {
+      const message = '<b>Итоги 2024 года</b>\n\n• Строка с точкой.\nЕщё строка';
+      expect(validateAssembledMessage(message, context)).toContain('trailing-period');
     });
   });
 });

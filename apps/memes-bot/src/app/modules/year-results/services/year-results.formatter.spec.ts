@@ -76,7 +76,7 @@ describe('YearResultsFormatter.formatGeneralStatistics', () => {
 
     expect(text).toContain('<b>Итоги 2024 года</b>');
     expect(text).toContain('<b>Канал за год</b>');
-    expect(text).toContain('• Опубликовано <b>0</b> постов.');
+    expect(text).toContain('• Опубликовано <b>0</b> постов');
     expect(text).not.toContain('обсерваторией');
     expect(text).not.toContain('Пользователи предложили');
     expect(text).not.toContain('Обращения и модерация');
@@ -100,13 +100,13 @@ describe('YearResultsFormatter.formatGeneralStatistics', () => {
       [{ totalProposed: 5, totalPublished: 3, totalCringe: 0 }]
     );
 
-    expect(text).toContain('• Пользователи предложили <b>5</b> постов.');
+    expect(text).toContain('• Пользователи предложили <b>5</b> постов');
     expect(text).toContain(
-      '• Опубликовано <b>4</b> из них (<b>80%</b>): это <b>40%</b> всех постов канала.'
+      '• Опубликовано <b>4</b> из них (<b>80%</b>): это <b>40%</b> всех постов канала'
     );
     expect(text).toContain('<b>Обращения и модерация</b>');
     expect(text).toContain('<b>Герои года</b>');
-    expect(text).toContain('• Самый активный месяц: <b>март</b>, <b>3</b> поста.');
+    expect(text).toContain('• Самый активный месяц: <b>март</b>, <b>3</b> поста');
     expect(text).not.toContain('Самый спокойный месяц');
     // Пустые строки между разделами
     expect(text).toContain('\n\n<b>Канал за год</b>');
@@ -286,7 +286,7 @@ describe('YearResultsFormatter.formatGeneralStatistics', () => {
       general({ totalMemes: 1, mostActiveMonth: 'май', mostActiveMonthCount: 1 }),
       []
     );
-    expect(onlyActive).toContain('Самый активный месяц: <b>май</b>, <b>1</b> пост.');
+    expect(onlyActive).toContain('Самый активный месяц: <b>май</b>, <b>1</b> пост');
     expect(onlyActive).not.toContain('Самый спокойный месяц');
 
     const noActive = formatter.formatGeneralStatistics(
@@ -531,8 +531,8 @@ describe('YearResultsFormatter.formatPersonalMessage', () => {
       NOW
     );
 
-    expect(text).toContain('За этот год ты предложил <b>1</b> пост.');
-    expect(text).toContain('Из них <b>1</b> пост был опубликован.');
+    expect(text).toContain('За этот год ты предложил <b>1</b> пост');
+    expect(text).toContain('Из них <b>1</b> пост был опубликован');
     expect(text).not.toContain('Твои результаты');
     expect(text).toContain('Спасибо, что был со мной в этом году');
   });
@@ -580,6 +580,9 @@ describe('YearResultsFormatter без эмодзи и длинных тире', 
     for (const text of [generalText, personalText, previewText, detailText]) {
       expect(EMOJI.test(text)).toBe(false);
       expect(LONG_DASH.test(text)).toBe(false);
+      for (const line of text.split('\n')) {
+        expect(line.trimEnd().endsWith('.')).toBe(false);
+      }
     }
     expect(generalText).toContain('Итоги 2024 года');
     expect(personalText).toContain('Твои итоги 2024 года');

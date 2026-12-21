@@ -176,7 +176,7 @@ export class YearResultsFormatter {
     }
 
     sections.push(
-      [`<b>Канал за год</b>`, ...channelLines.map((line) => `• ${line}`)].join('\n')
+      [`<b>Канал за год</b>`, ...YearResultsFormatter.formatBulletLines(channelLines)].join('\n')
     );
 
     // Раздел «Обращения и модерация»
@@ -256,9 +256,10 @@ export class YearResultsFormatter {
 
     if (moderationLines.length > 0) {
       sections.push(
-        [`<b>Обращения и модерация</b>`, ...moderationLines.map((line) => `• ${line}`)].join(
-          '\n'
-        )
+        [
+          `<b>Обращения и модерация</b>`,
+          ...YearResultsFormatter.formatBulletLines(moderationLines),
+        ].join('\n')
       );
     }
 
@@ -341,7 +342,7 @@ export class YearResultsFormatter {
 
     if (leaderLines.length > 0) {
       sections.push(
-        [`<b>Герои года</b>`, ...leaderLines.map((line) => `• ${line}`)].join('\n')
+        [`<b>Герои года</b>`, ...YearResultsFormatter.formatBulletLines(leaderLines)].join('\n')
       );
     }
 
@@ -500,7 +501,7 @@ export class YearResultsFormatter {
     }
 
     sections.push(
-      [`<b>Твоя активность</b>`, ...activityLines.map((line) => `• ${line}`)].join('\n')
+      [`<b>Твоя активность</b>`, ...YearResultsFormatter.formatBulletLines(activityLines)].join('\n')
     );
 
     // Раздел «Твои результаты»
@@ -568,13 +569,24 @@ export class YearResultsFormatter {
 
     if (resultLines.length > 0) {
       sections.push(
-        [`<b>Твои результаты</b>`, ...resultLines.map((line) => `• ${line}`)].join('\n')
+        [`<b>Твои результаты</b>`, ...YearResultsFormatter.formatBulletLines(resultLines)].join('\n')
       );
     }
 
     sections.push('Спасибо, что был со мной в этом году');
 
     return sections.join('\n\n');
+  }
+
+  /**
+   * Собирает строки-пункты `•` без завершающей точки (и лишних пробелов).
+   * Внутренние точки предложений и `!`/`?` в конце сохраняются.
+   *
+   * @param lines тексты пунктов
+   * @returns строки с префиксом `• ` и без завершающей точки
+   */
+  private static formatBulletLines(lines: string[]): string[] {
+    return lines.map((line) => `• ${line.replace(/[\s.]+$/, '')}`);
   }
 
   /**
