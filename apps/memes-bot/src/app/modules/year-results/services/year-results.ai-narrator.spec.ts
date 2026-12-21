@@ -100,11 +100,11 @@ function personalUser(overrides: Partial<UserYearStatistics> = {}): UserYearStat
 function generalNarration(overrides: Record<string, any> = {}): any {
   return {
     intro:
-      'В **2024** году наш канал выпустил **42** поста — год получился тёплым, мемным и по-настоящему живым.',
+      'В **2024** году наш канал выпустил **42** поста: год получился тёплым, мемным и по-настоящему живым.',
     highlights: [
-      '  Обсерватория\n\nнашла \t**7** постов — это **17%** всех публикаций года.  ',
+      '  Обсерватория\n\nнашла \t**7** постов: это **17%** всех публикаций года.  ',
       'Авторы предложили **20** постов, а в канал попало **10** из них.',
-      'Самый активный месяц — **март**: **12** постов, а самый спокойный — **июль**.',
+      'Самый активный месяц: **март**, **12** постов, а самый спокойный: **июль**.',
     ],
     outro:
       'Спасибо каждому, кто делился смехом: вместе мы сделали этот год ярче и добрее.',
@@ -117,8 +117,8 @@ function personalNarration(overrides: Record<string, any> = {}): any {
     intro:
       'Твой **2024** год получился ярким: ты предложил **10** постов, и **5** из них попали в канал.',
     highlights: [
-      'Ты был активен **3** дня, а самая длинная серия — **2** дня подряд.',
-      'Процент одобрения — **50%**, а среднее время до публикации — **10** часов.',
+      'Ты был активен **3** дня, а самая длинная серия: **2** дня подряд.',
+      'Процент одобрения: **50%**, а среднее время до публикации: **10** часов.',
       'Один пост попал в кринж, зато ты присылал идеи **утром** и почти не дублировал посты.',
     ],
     outro: 'Спасибо за тепло и юмор: с тобой канал стал по-настоящему живым и весёлым.',
@@ -261,15 +261,15 @@ describe.each(MODES)('YearResultsAiNarrator [$name]', (mode) => {
     if (mode.name === 'general') {
       expect(text!.startsWith('<b>Итоги 2024 года</b>\n\n')).toBe(true);
       expect(text).toContain('<b>Главное за год</b>');
-      expect(text).toContain('• Обсерватория нашла <b>7</b> постов — это <b>17%</b> всех публикаций года.');
+      expect(text).toContain('• Обсерватория нашла <b>7</b> постов: это <b>17%</b> всех публикаций года.');
       expect(text).toContain('• Авторы предложили <b>20</b> постов, а в канал попало <b>10</b> из них.');
       expect(text).toContain('В <b>2024</b> году наш канал выпустил <b>42</b> поста');
       expect(text!.endsWith('#итоги_года')).toBe(true);
     } else {
       expect(text!.startsWith('<b>Твои итоги 2024 года</b>\n\n')).toBe(true);
       expect(text).toContain('<b>Главное за год</b>');
-      expect(text).toContain('• Ты был активен <b>3</b> дня, а самая длинная серия — <b>2</b> дня подряд.');
-      expect(text).toContain('• Процент одобрения — <b>50%</b>, а среднее время до публикации — <b>10</b> часов.');
+      expect(text).toContain('• Ты был активен <b>3</b> дня, а самая длинная серия: <b>2</b> дня подряд.');
+      expect(text).toContain('• Процент одобрения: <b>50%</b>, а среднее время до публикации: <b>10</b> часов.');
       expect(text!.endsWith('Спасибо, что был со мной в этом году')).toBe(true);
     }
   });
@@ -381,6 +381,20 @@ describe.each(MODES)('YearResultsAiNarrator [$name]', (mode) => {
     expect(completeJson).toHaveBeenCalledTimes(2);
     expect(completeJson.mock.calls[1][1]).toContain('emoji:outro');
     expect(warnText(warnSpy)).toContain('emoji:outro');
+  });
+
+  it('повторяет генерацию после длинного тире и возвращает валидный текст', async () => {
+    const withDash = { ...mode.valid(), outro: `${mode.valid().outro} — вот так.` };
+    const completeJson = jest.fn().mockResolvedValueOnce(withDash).mockResolvedValueOnce(mode.valid());
+    const narrator = makeNarrator(completeJson);
+    const warnSpy = jest.spyOn(Logger.prototype, 'warn');
+
+    const text = await mode.run(narrator);
+
+    expect(text).not.toBeNull();
+    expect(completeJson).toHaveBeenCalledTimes(2);
+    expect(completeJson.mock.calls[1][1]).toContain('dash:outro');
+    expect(warnText(warnSpy)).toContain('dash:outro');
   });
 
   describe('валидация ответа модели', () => {
@@ -503,6 +517,11 @@ describe.each(MODES)('YearResultsAiNarrator [$name]', (mode) => {
         { ...base(), highlights: [`${base().highlights[0]} 🔥`, ...base().highlights.slice(1)] },
         'emoji:highlight-1'
       ));
+    it.each([
+      ['длинное тире (em dash)', '\u2014'],
+      ['среднее тире (en dash)', '\u2013'],
+    ])('отклоняет %s в выводе модели', (_name, dash) =>
+      expectRejected({ ...base(), outro: `${base().outro} ${dash} вот так.` }, 'dash:outro'));
 
     // Заглушки
     it.each(['{имя}', 'undefined', 'null', 'NaN', '...'])(
@@ -568,6 +587,9 @@ describe('YearResultsAiNarrator факты промпта', () => {
     expect(system).toContain('Числа пиши без пробелов между разрядами');
     expect(system).toContain('Не подменяй значения месяцев, времени суток и режимов публикации');
     expect(system).toContain('Не используй эмодзи и смайлики');
+    expect(system).toContain('Не используй длинные тире');
+    expect(system).toContain('лёгкие шутки');
+    expect(system).toContain('расслабленный');
     expect(prompt).toContain('"totalProposed":10');
     expect(prompt).toContain('"totalPublished":5');
     expect(prompt).toContain('"firstProposalDate":"1 января"');
@@ -664,7 +686,7 @@ describe('YearResultsAiNarrator факты промпта', () => {
   it('принимает общий текст модели без года: год даёт детерминированная шапка', async () => {
     const withoutYear = generalNarration({
       intro:
-        'В этом году наш канал выпустил **42** поста — год получился тёплым, мемным и по-настоящему живым.',
+        'В этом году наш канал выпустил **42** поста: год получился тёплым, мемным и по-настоящему живым.',
     });
     const completeJson = jest.fn().mockResolvedValue(withoutYear);
     const narrator = makeNarrator(completeJson);

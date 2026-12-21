@@ -92,8 +92,9 @@ describe('YearResultsMenuText', () => {
     expect(text.publishError()).toBe('Произошла ошибка при публикации итогов года');
   });
 
-  it('тексты меню итогов года не содержат эмодзи', () => {
+  it('тексты меню итогов года не содержат эмодзи и длинных тире', () => {
     const EMOJI = new RegExp('(?:\\p{Extended_Pictographic}|\\uFE0E|\\uFE0F|\\u200D|\\u20E3)', 'u');
+    const LONG_DASH = /[\u2013\u2014]/;
     const navigation = text.navigation(1, 3);
     const strings = [
       text.generating(),
@@ -113,6 +114,7 @@ describe('YearResultsMenuText', () => {
     ];
     for (const value of strings) {
       expect(EMOJI.test(value)).toBe(false);
+      expect(LONG_DASH.test(value)).toBe(false);
     }
   });
 });

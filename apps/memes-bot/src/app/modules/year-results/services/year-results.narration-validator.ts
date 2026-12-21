@@ -192,6 +192,9 @@ export function validateNarrationContent(
     if (EMOJI_PATTERN.test(text)) {
       issues.push(`emoji:${label}`);
     }
+    if (/[\u2013\u2014]/.test(text)) {
+      issues.push(`dash:${label}`);
+    }
   }
 
   const fullText = [content.intro, ...content.highlights, content.outro].join('\n');

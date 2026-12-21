@@ -14,7 +14,7 @@ import {
  * Все методы детерминированы, не обращаются к сети/БД и не хранят состояние:
  * собирают HTML-тексты итогов из переданных аргументов. Логика вынесена из
  * god-class `YearResultsService`, который оставляет у себя тонкие делегирующие
- * обёртки. Единственная внешняя зависимость — момент времени `now` для
+ * обёртки. Единственная внешняя зависимость - момент времени `now` для
  * `formatPersonalMessage`; он передаётся аргументом и не привязывает класс к
  * конкретным часам.
  */
@@ -76,7 +76,7 @@ export class YearResultsFormatter {
         );
 
         channelLines.push(
-          `Опубликовано <b>${general.memesFromUsers}</b> из них (<b>${userPublishedPercent}%</b>) — это <b>${userFromTotalPercent}%</b> всех постов канала.`
+          `Опубликовано <b>${general.memesFromUsers}</b> из них (<b>${userPublishedPercent}%</b>): это <b>${userFromTotalPercent}%</b> всех постов канала.`
         );
       }
     }
@@ -129,7 +129,7 @@ export class YearResultsFormatter {
       }`;
 
       if (general.topDuplicateUser && general.topDuplicateUser.duplicatesCount > 0) {
-        line += `, у одного автора доля дубликатов — <b>${general.topDuplicateUser.duplicatesPercentage}%</b>`;
+        line += `, у одного автора доля дубликатов: <b>${general.topDuplicateUser.duplicatesPercentage}%</b>`;
       }
       channelLines.push(`${line}.`);
     }
@@ -151,14 +151,14 @@ export class YearResultsFormatter {
     // Статистика по месяцам
     if (general.mostActiveMonth && general.mostActiveMonthCount) {
       channelLines.push(
-        `Самый активный месяц — <b>${general.mostActiveMonth}</b>: <b>${general.mostActiveMonthCount}</b> ${YearResultsFormatter.getPostsWord(
+        `Самый активный месяц: <b>${general.mostActiveMonth}</b>, <b>${general.mostActiveMonthCount}</b> ${YearResultsFormatter.getPostsWord(
           general.mostActiveMonthCount
         )}.`
       );
 
       if (general.leastActiveMonth && general.leastActiveMonthCount) {
         channelLines.push(
-          `Самый спокойный месяц — <b>${general.leastActiveMonth}</b>: <b>${general.leastActiveMonthCount}</b> ${YearResultsFormatter.getPostsWord(
+          `Самый спокойный месяц: <b>${general.leastActiveMonth}</b>, <b>${general.leastActiveMonthCount}</b> ${YearResultsFormatter.getPostsWord(
             general.leastActiveMonthCount
           )}.`
         );
@@ -201,7 +201,7 @@ export class YearResultsFormatter {
       moderationLines.push(
         `Через модерацию прошло <b>${general.totalModeratedMessages}</b> ${YearResultsFormatter.getPostsWord(
           general.totalModeratedMessages
-        )} — ваши обращения, предложенные посты и посты обсерватории.`
+        )}: ваши обращения, предложенные посты и посты обсерватории.`
       );
     }
 
@@ -248,7 +248,7 @@ export class YearResultsFormatter {
     if (general.longestQueueDate && general.longestQueueLength) {
       const queueDate = format(new Date(general.longestQueueDate), 'd MMMM', { locale: ru });
       moderationLines.push(
-        `Самая длинная очередь была <b>${queueDate}</b> — <b>${general.longestQueueLength}</b> ${YearResultsFormatter.getPostsWord(
+        `Самая длинная очередь была <b>${queueDate}</b>: <b>${general.longestQueueLength}</b> ${YearResultsFormatter.getPostsWord(
           general.longestQueueLength
         )} ${general.longestQueueLength === 1 ? 'ожидал' : 'ожидали'} своей очереди.`
       );
@@ -271,7 +271,7 @@ export class YearResultsFormatter {
       );
       if (topPublisher.totalPublished > 0) {
         leaderLines.push(
-          `Есть настоящий мемный мастер — <b>${
+          `Есть настоящий мемный мастер: <b>${
             topPublisher.totalPublished
           }</b> ${YearResultsFormatter.getPostsWord(topPublisher.totalPublished)} от одного автора ${
             topPublisher.totalPublished === 1 ? 'был опубликован' : 'были опубликованы'
@@ -285,7 +285,7 @@ export class YearResultsFormatter {
       );
       if (topCringe.totalCringe > 0) {
         leaderLines.push(
-          `Есть настоящий кринж-кинг — <b>${
+          `Есть настоящий кринж-кинг: <b>${
             topCringe.totalCringe
           }</b> ${YearResultsFormatter.getPostsWord(topCringe.totalCringe)} от одного автора ${
             topCringe.totalCringe === 1 ? 'попал' : 'попали'
@@ -304,7 +304,7 @@ export class YearResultsFormatter {
 
       if (synergy && synergy.ratio >= 70) {
         leaderLines.push(
-          `Есть автор, который попал в настоящую синергию с каналом — <b>${Math.round(
+          `Есть автор, который попал в настоящую синергию с каналом: <b>${Math.round(
             synergy.ratio
           )}%</b> его ${YearResultsFormatter.getPostsWord(synergy.user.totalProposed)} ${
             synergy.user.totalProposed === 1 ? 'попадает' : 'попадают'
@@ -323,7 +323,7 @@ export class YearResultsFormatter {
 
       if (persistent && persistent.ratio < 50) {
         leaderLines.push(
-          `Есть очень упорный подписчик — только <b>${Math.round(
+          `Есть очень упорный подписчик: только <b>${Math.round(
             persistent.ratio
           )}%</b> его ${YearResultsFormatter.getPostsWord(persistent.user.totalProposed)} ${
             persistent.user.totalPublished === 1 ? 'публикуется' : 'публикуются'
@@ -446,7 +446,7 @@ export class YearResultsFormatter {
       activityLines.push(
         `С тех пор прошло <b>${daysFromStart}</b> ${YearResultsFormatter.getDaysWord(
           daysFromStart
-        )} — за это время ты предложил <b>${user.totalProposed}</b> ${YearResultsFormatter.getPostsWord(
+        )}, за это время ты предложил <b>${user.totalProposed}</b> ${YearResultsFormatter.getPostsWord(
           user.totalProposed
         )}.`
       );
@@ -482,7 +482,7 @@ export class YearResultsFormatter {
 
       if (user.longestStreak > 1) {
         activityLines.push(
-          `Самая длинная серия — <b>${user.longestStreak}</b> ${YearResultsFormatter.getDaysWord(
+          `Самая длинная серия: <b>${user.longestStreak}</b> ${YearResultsFormatter.getDaysWord(
             user.longestStreak
           )} подряд.`
         );
@@ -493,7 +493,7 @@ export class YearResultsFormatter {
     if (user.mostProductiveDay && user.mostProductiveDayCount && user.mostProductiveDayCount > 1) {
       const productiveDate = format(new Date(user.mostProductiveDay), 'd MMMM', { locale: ru });
       activityLines.push(
-        `Самый продуктивный день — <b>${productiveDate}</b>: ты предложил <b>${user.mostProductiveDayCount}</b> ${YearResultsFormatter.getPostsWord(
+        `Самый продуктивный день: <b>${productiveDate}</b>, ты предложил <b>${user.mostProductiveDayCount}</b> ${YearResultsFormatter.getPostsWord(
           user.mostProductiveDayCount
         )}.`
       );
@@ -508,13 +508,13 @@ export class YearResultsFormatter {
 
     // Процент одобрения (только если > 0)
     if (user.approvalRate !== undefined && user.approvalRate > 0) {
-      let line = `Процент одобрения — <b>${user.approvalRate}%</b>`;
+      let line = `Процент одобрения: <b>${user.approvalRate}%</b>`;
       if (user.approvalRate >= 70) {
-        line += ` — отличный результат!`;
+        line += `, отличный результат!`;
       } else if (user.approvalRate >= 50) {
-        line += ` — неплохо!`;
+        line += `, неплохо!`;
       } else {
-        line += `, но не расстраивайся — главное участие!`;
+        line += `, но не расстраивайся: главное участие!`;
       }
       resultLines.push(line);
     }
@@ -557,9 +557,9 @@ export class YearResultsFormatter {
       }
 
       if (user.duplicatesPercentage && user.duplicatesPercentage < 10) {
-        line += ` — ты хорошо следишь за уникальностью контента!`;
+        line += `: ты хорошо следишь за уникальностью контента!`;
       } else if (user.duplicatesPercentage && user.duplicatesPercentage >= 50) {
-        line += ` — стоит проверять посты перед отправкой.`;
+        line += `: стоит проверять посты перед отправкой.`;
       } else {
         line += `.`;
       }

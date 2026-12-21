@@ -113,6 +113,21 @@ describe('year-results.narration-validator helpers', () => {
       );
       expect(issues).toContain('markdown:triple-asterisk:highlight-1');
     });
+
+    it.each([
+      ['em dash', '\u2014'],
+      ['en dash', '\u2013'],
+    ])('отклоняет %s', (_name, dash) => {
+      const issues = validateNarrationContent(
+        {
+          intro: 'Привет',
+          highlights: ['Раз', `Два ${dash} три`, 'Четыре'],
+          outro: 'Пока',
+        },
+        { facts: {}, requiredNumbers: [], limits: LIMITS }
+      );
+      expect(issues).toContain('dash:highlight-2');
+    });
   });
 
   describe('findHtmlIssues', () => {

@@ -188,11 +188,11 @@ function validNarration() {
 function validGeneralNarration() {
   return {
     intro:
-      'В **2024** году наш канал выпустил **42** поста — год получился тёплым, мемным и по-настоящему живым.',
+      'В **2024** году наш канал выпустил **42** поста: год получился тёплым, мемным и по-настоящему живым.',
     highlights: [
-      'Обсерватория нашла **7** постов — это **17%** всех публикаций года.',
+      'Обсерватория нашла **7** постов: это **17%** всех публикаций года.',
       'Авторы предложили **20** постов, а в канал попало **10** из них.',
-      'Самый активный месяц — **март**: **12** постов, а самый спокойный — **июль**.',
+      'Самый активный месяц: **март**, **12** постов, а самый спокойный: **июль**.',
     ],
     outro:
       'Спасибо каждому, кто делился смехом: вместе мы сделали этот год ярче и добрее.',
@@ -205,8 +205,8 @@ function validPersonalNarration() {
     intro:
       'Твой **2024** год получился ярким: ты предложил **10** постов, и **5** из них попали в канал.',
     highlights: [
-      'Ты был активен **3** дня, а самая длинная серия — **2** дня подряд.',
-      'Процент одобрения — **50%**, а среднее время до публикации — **10** часов.',
+      'Ты был активен **3** дня, а самая длинная серия: **2** дня подряд.',
+      'Процент одобрения: **50%**, а среднее время до публикации: **10** часов.',
       'Один пост попал в кринж, зато ты присылал идеи **утром** и почти не дублировал посты.',
     ],
     outro: 'Спасибо за тепло и юмор: с тобой канал стал по-настоящему живым и весёлым.',
@@ -722,11 +722,11 @@ describe('YearResultsService.formatGeneralStatistics', () => {
     expect(text).toContain('попал в кринж');
     expect(text).toContain('дубликат');
     expect(text).toContain('Самым продуктивным днём стало');
-    expect(text).toContain('Самый активный месяц — <b>март</b>');
+    expect(text).toContain('Самый активный месяц: <b>март</b>');
     expect(text).toContain('ожидал своей очереди');
     expect(text).toContain('был опубликован');
     expect(text).toContain('оказался дубликатом');
-    expect(text).toContain('доля дубликатов — <b>1%</b>');
+    expect(text).toContain('доля дубликатов: <b>1%</b>');
     expect(text).toContain('человеку были');
     expect(text).toContain('публикуется');
   });
@@ -768,7 +768,7 @@ describe('YearResultsService.formatGeneralStatistics', () => {
 
     expect(text).toContain('были найдены обсерваторией');
     expect(text).toContain('были опубликованы');
-    expect(text).toContain('Самый активный месяц — <b>март</b>');
+    expect(text).toContain('Самый активный месяц: <b>март</b>');
     expect(text).toContain('попали');
     expect(text).toContain('оказались дубликатами');
     expect(text).toContain('попадают в публикацию');
@@ -802,7 +802,7 @@ describe('YearResultsService.formatGeneralStatistics', () => {
 
     expect(text).toContain('Система нашла <b>2</b> дубликата');
     expect(text).toContain('оказались дубликатами');
-    expect(text).toContain('доля дубликатов — <b>50%</b>');
+    expect(text).toContain('доля дубликатов: <b>50%</b>');
     expect(text).toContain('написали');
     expect(text).not.toContain('обсерваторией');
   });
@@ -1437,8 +1437,8 @@ describe('YearResultsService.formatPersonalMessage', () => {
     expect(text).toContain('Первый пост ты предложил');
     expect(text).toContain('был опубликован');
     expect(text).toContain('попал в кринж');
-    expect(text).toContain('Самая длинная серия — <b>2</b> дня подряд');
-    expect(text).toContain('Самый продуктивный день — <b>1 февраля</b>');
+    expect(text).toContain('Самая длинная серия: <b>2</b> дня подряд');
+    expect(text).toContain('Самый продуктивный день: <b>1 февраля</b>');
     expect(text).toContain('отличный результат');
     expect(text).toContain('Чаще всего ты предлагал посты');
     expect(text).toContain('ты хорошо следишь за уникальностью');

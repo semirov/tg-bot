@@ -7,7 +7,7 @@ import { DisplayNameSource, formatUserName as formatDisplayName } from '../../sh
  * Собирает детерминированные строки меню и предпросмотра итогов года: не
  * обращается к сервисам, БД или сети. Вынесено из `AdminMenuService`, который
  * оставляет у себя тонкие делегирующие обёртки. Форматирование имени и
- * склонения не дублируются — используются `shared/display-name` и
+ * склонения не дублируются: используются `shared/display-name` и
  * `shared/russian-plural`.
  */
 export class YearResultsMenuText {
