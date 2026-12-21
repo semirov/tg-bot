@@ -1,3 +1,10 @@
+## [0.43.1](https://github.com/semirov/tg-bot/compare/v0.43.0...v0.43.1) (2026-12-21)
+
+
+### Bug Fixes
+
+* **year-results:** apply final wording style checks (TGB-131) ([49236bd](https://github.com/semirov/tg-bot/commit/49236bd8ca365f7ad30cfe71cb59f0e272787992))
+
 # [0.43.0](https://github.com/semirov/tg-bot/compare/v0.42.5...v0.43.0) (2026-12-21)
 
 
