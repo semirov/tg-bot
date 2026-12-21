@@ -1,3 +1,10 @@
+# [0.43.0](https://github.com/semirov/tg-bot/compare/v0.42.5...v0.43.0) (2026-12-21)
+
+
+### Features
+
+* **year-results:** readable emoji-free texts and pro AI narration with strict validation (TGB-131) ([2f9e36d](https://github.com/semirov/tg-bot/commit/2f9e36d3ec0ba929fe82e765bfd219a71ffcb3e6))
+
 ## [0.42.5](https://github.com/semirov/tg-bot/compare/v0.42.4...v0.42.5) (2026-12-09)
 
 
