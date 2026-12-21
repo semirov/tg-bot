@@ -62,7 +62,7 @@ export class YearResultsMenuText {
    * @returns HTML-заголовок, после которого идёт текст статистики
    */
   public generalPreviewHeader(): string {
-    return '<b>📊 Предпросмотр общей статистики для канала:</b>\n\n';
+    return '<b>Предпросмотр общей статистики для канала:</b>\n\n';
   }
 
   /**
@@ -72,7 +72,7 @@ export class YearResultsMenuText {
    * @returns HTML-заголовок с подсказкой о навигации
    */
   public personalListHeader(count: number): string {
-    return `<b>📨 Персональные сообщения (${count}):</b>\n\nИспользуйте кнопки для навигации`;
+    return `<b>Персональные сообщения (${count}):</b>\n\nИспользуйте кнопки для навигации`;
   }
 
   /**
@@ -83,7 +83,7 @@ export class YearResultsMenuText {
    * @returns HTML-текст предпросмотра
    */
   public userPreviewText(user: DisplayNameSource, message: string): string {
-    return `<b>📨 Предпросмотр сообщения для ${this.formatUserName(user)}:</b>\n\n${message}`;
+    return `<b>Предпросмотр сообщения для ${this.formatUserName(user)}:</b>\n\n${message}`;
   }
 
   /**
@@ -92,7 +92,7 @@ export class YearResultsMenuText {
    * @returns текст подсказки
    */
   public publishHint(): string {
-    return 'Для публикации итогов используйте команду 📊 Итоги года → 🚀 Опубликовать';
+    return 'Для публикации итогов используйте: Итоги года → Опубликовать';
   }
 
   /**
@@ -117,9 +117,9 @@ export class YearResultsMenuText {
     next?: string;
   } {
     return {
-      previous: index > 0 ? '⬅️ Предыдущий' : undefined,
+      previous: index > 0 ? '‹ Предыдущий' : undefined,
       counter: `${index + 1}/${total}`,
-      next: index < total - 1 ? 'Следующий ➡️' : undefined,
+      next: index < total - 1 ? 'Следующий ›' : undefined,
     };
   }
 
@@ -138,7 +138,7 @@ export class YearResultsMenuText {
    * @returns текст статуса
    */
   public generalPublished(): string {
-    return '✅ Общая статистика опубликована в канал';
+    return 'Общая статистика опубликована в канал';
   }
 
   /**
@@ -147,7 +147,7 @@ export class YearResultsMenuText {
    * @returns текст статуса
    */
   public personalPublished(): string {
-    return '✅ Персональная статистика отправлена пользователям';
+    return 'Персональная статистика отправлена пользователям';
   }
 
   /**
@@ -156,7 +156,7 @@ export class YearResultsMenuText {
    * @returns текст статуса
    */
   public published(): string {
-    return '🎉 Итоги года успешно опубликованы!';
+    return 'Итоги года успешно опубликованы!';
   }
 
   /**

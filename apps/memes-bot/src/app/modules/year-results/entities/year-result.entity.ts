@@ -70,4 +70,12 @@ export class YearResultEntity {
 
   @Column('timestamptz', { nullable: true })
   publishedAt: Date;
+
+  /**
+   * Готовый текст персонального сообщения (AI или шаблон). Кэшируется, чтобы
+   * предпросмотр админа и публикация показывали один и тот же текст и LLM
+   * вызывалась один раз на пользователя.
+   */
+  @Column('text', { nullable: true })
+  personalMessage: string;
 }

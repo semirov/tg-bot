@@ -204,10 +204,12 @@ describe('AdminMenuService', () => {
     yearResultsService = {
       generateYearResults: jest.fn(),
       formatGeneralStatistics: jest.fn().mockReturnValue('general-stats'),
+      formatGeneralStatisticsForChannel: jest.fn().mockResolvedValue('general-stats'),
       publishGeneralStatistics: jest.fn().mockResolvedValue(undefined),
       publishPersonalStatistics: jest.fn().mockResolvedValue(undefined),
       yearResultRepository: { find: jest.fn().mockResolvedValue([]) },
       formatPersonalMessage: jest.fn().mockReturnValue('personal-msg'),
+      formatPersonalMessageWithAi: jest.fn().mockResolvedValue('personal-msg'),
     };
     parserModeration = {
       unscheduleByMessageId: jest.fn().mockResolvedValue(true),
@@ -303,7 +305,7 @@ describe('AdminMenuService', () => {
         '➕ Добавить модератора',
         '🤖 Боты и парсеры',
         '📅 Публикации и акции',
-        '📊 Итоги года',
+        'Итоги года',
         'Меню модератора',
         'Меню пользователя',
       ]);
@@ -1091,7 +1093,7 @@ describe('AdminMenuService', () => {
         ],
       };
       yearResultsService.generateYearResults.mockResolvedValue(preview);
-      yearResultsService.formatGeneralStatistics.mockReturnValue('GEN');
+      yearResultsService.formatGeneralStatisticsForChannel.mockResolvedValue('GEN');
       const spy = jest
         .spyOn(service as any, 'sendUserDetailWithNavigation')
         .mockResolvedValue(undefined);
@@ -1099,6 +1101,11 @@ describe('AdminMenuService', () => {
       await (service as any).showYearResults(ctx);
 
       expect(yearResultsService.generateYearResults).toHaveBeenCalledWith(new Date().getFullYear());
+      expect(yearResultsService.formatGeneralStatisticsForChannel).toHaveBeenCalledWith(
+        preview.general,
+        preview.users
+      );
+      expect(yearResultsService.formatGeneralStatistics).not.toHaveBeenCalled();
       expect(ctx.reply).toHaveBeenCalledWith('Генерирую итоги года...');
       expect(ctx.reply).toHaveBeenCalledWith(expect.stringContaining('GEN'), { parse_mode: 'HTML' });
       expect(ctx.session.yearResultsPreview).toBe(preview);
@@ -1147,7 +1154,7 @@ describe('AdminMenuService', () => {
         { userId: 1, totalPublished: 20 },
         { userId: 2, totalPublished: 10 },
       ]);
-      yearResultsService.formatPersonalMessage.mockReturnValue('PERSONAL');
+      yearResultsService.formatPersonalMessageWithAi.mockResolvedValue('PERSONAL');
 
       await (service as any).sendUserDetailWithNavigation(ctx, preview, 1);
 
@@ -1156,20 +1163,21 @@ describe('AdminMenuService', () => {
         order: { totalPublished: 'DESC' },
       });
       // позиция 3 из 3 => процентиль = round((3-3+1)/3*100) = 33
-      expect(yearResultsService.formatPersonalMessage).toHaveBeenCalledWith(
+      expect(yearResultsService.formatPersonalMessageWithAi).toHaveBeenCalledWith(
         preview.users[1],
         2026,
         33,
         3
       );
+      expect(yearResultsService.formatPersonalMessage).not.toHaveBeenCalled();
       const [text, opts] = ctx.reply.mock.calls[ctx.reply.mock.calls.length - 1];
       expect(text).toContain('Иван Петров');
       expect(opts.parse_mode).toBe('HTML');
       const buttons = opts.reply_markup.inline_keyboard;
       expect(buttons[0].map((b: any) => b.text)).toEqual([
-        '⬅️ Предыдущий',
+        '‹ Предыдущий',
         '2/3',
-        'Следующий ➡️',
+        'Следующий ›',
       ]);
     });
 
@@ -1244,7 +1252,7 @@ describe('AdminMenuService', () => {
       expect(yearResultsService.publishPersonalStatistics).toHaveBeenCalledWith(
         new Date().getFullYear()
       );
-      expect(ctx.reply).toHaveBeenCalledWith('🎉 Итоги года успешно опубликованы!');
+      expect(ctx.reply).toHaveBeenCalledWith('Итоги года успешно опубликованы!');
     });
 
     it('publishYearResults: ошибка логируется и сообщается пользователю', async () => {

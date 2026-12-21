@@ -344,7 +344,7 @@ describe('E2E: post-management, menus и observatory', () => {
         .map((b) => String(b.text));
       expect(flat).toContain('🤖 Боты и парсеры');
       expect(flat).toContain('📅 Публикации и акции');
-      expect(flat).toContain('📊 Итоги года');
+      expect(flat).toContain('Итоги года');
     });
   });
 

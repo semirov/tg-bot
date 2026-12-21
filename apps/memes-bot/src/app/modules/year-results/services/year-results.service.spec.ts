@@ -1,4 +1,24 @@
+// axios — ESM и не парсится jest; DeepSeekService в тестах сервиса подменяется моком.
+jest.mock('axios', () => ({
+  __esModule: true,
+  default: { create: jest.fn(() => ({ post: jest.fn() })) },
+  isAxiosError: () => false,
+}));
+
 import { Logger } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { getRepositoryToken } from '@nestjs/typeorm';
+import { BOT } from '../../bot/providers/bot.provider';
+import { CringePostEntity } from '../../bot/entities/cringe-post.entity';
+import { PostSchedulerEntity } from '../../bot/entities/post-scheduler.entity';
+import { PublishedPostHashesEntity } from '../../bot/entities/published-post-hashes.entity';
+import { UserRequestEntity } from '../../bot/entities/user-request.entity';
+import { BaseConfigService } from '../../config/base-config.service';
+import { DeepSeekService } from '../../llm/services/deepseek.service';
+import { ObservatoryPostEntity } from '../../observatory/entities/observatory-post.entity';
+import { CLOCK } from '../../../shared/clock';
+import { RANDOM } from '../../../shared/random';
+import { YearResultEntity } from '../entities/year-result.entity';
 import { YearResultsService } from './year-results.service';
 import { UserYearStatistics } from '../interfaces/year-statistics.interface';
 
@@ -65,7 +85,9 @@ function seed(repo: any, values: any[]): void {
   repo._qbQueue.push(...values);
 }
 
-function createHarness() {
+function createHarness(
+  options: { deepseek?: any; config?: Record<string, any> } = {}
+) {
   const yearResultRepository = makeRepo();
   const userRequestRepository = makeRepo();
   const cringePostRepository = makeRepo();
@@ -78,7 +100,11 @@ function createHarness() {
       sendMessage: jest.fn(),
     },
   };
-  const baseConfigService = { memeChanelId: -1001709979748, ownerId: 777 };
+  const baseConfigService: Record<string, any> = {
+    memeChanelId: -1001709979748,
+    ownerId: 777,
+    ...options.config,
+  };
   const clock = {
     now: jest.fn(() => new Date('2024-06-15T12:00:00.000Z')),
     timestamp: jest.fn(() => new Date('2024-06-15T12:00:00.000Z').getTime()),
@@ -88,18 +114,32 @@ function createHarness() {
     int: jest.fn((min: number) => min),
     pick: jest.fn((items: readonly unknown[]) => items[0]),
   };
-  const service = new YearResultsService(
-    yearResultRepository,
-    userRequestRepository,
-    cringePostRepository,
-    publishedPostHashesRepository,
-    postSchedulerRepository,
-    observatoryPostRepository,
-    bot as any,
-    baseConfigService as any,
-    clock as any,
-    random as any
-  );
+  const service = options.deepseek
+    ? new YearResultsService(
+        yearResultRepository,
+        userRequestRepository,
+        cringePostRepository,
+        publishedPostHashesRepository,
+        postSchedulerRepository,
+        observatoryPostRepository,
+        bot as any,
+        baseConfigService as any,
+        clock as any,
+        random as any,
+        options.deepseek
+      )
+    : new YearResultsService(
+        yearResultRepository,
+        userRequestRepository,
+        cringePostRepository,
+        publishedPostHashesRepository,
+        postSchedulerRepository,
+        observatoryPostRepository,
+        bot as any,
+        baseConfigService as any,
+        clock as any,
+        random as any
+      );
   return {
     service,
     yearResultRepository,
@@ -130,6 +170,46 @@ function zeroGeneral(overrides: Record<string, any> = {}): any {
     totalAuthors: 0,
     activeDaysWithMemes: 0,
     ...overrides,
+  };
+}
+
+function validNarration() {
+  return {
+    intro: 'В **2024** году канал жил ярко.',
+    highlights: ['Вышло **1** пост.', 'Спасибо авторам.', 'Было весело.'],
+    outro: 'До встречи!',
+  };
+}
+
+/**
+ * Длинный валидный нарратив для нового валидатора (минимум 300 символов,
+ * только числа из фактов, русский текст, без разметки и дубликатов).
+ */
+function validGeneralNarration() {
+  return {
+    intro:
+      'В **2024** году наш канал выпустил **42** поста — год получился тёплым, мемным и по-настоящему живым.',
+    highlights: [
+      'Обсерватория нашла **7** постов — это **17%** всех публикаций года.',
+      'Авторы предложили **20** постов, а в канал попало **10** из них.',
+      'Самый активный месяц — **март**: **12** постов, а самый спокойный — **июль**.',
+    ],
+    outro:
+      'Спасибо каждому, кто делился смехом: вместе мы сделали этот год ярче и добрее.',
+  };
+}
+
+/** Длинный валидный персональный нарратив (минимум 180 символов). */
+function validPersonalNarration() {
+  return {
+    intro:
+      'Твой **2024** год получился ярким: ты предложил **10** постов, и **5** из них попали в канал.',
+    highlights: [
+      'Ты был активен **3** дня, а самая длинная серия — **2** дня подряд.',
+      'Процент одобрения — **50%**, а среднее время до публикации — **10** часов.',
+      'Один пост попал в кринж, зато ты присылал идеи **утром** и почти не дублировал посты.',
+    ],
+    outro: 'Спасибо за тепло и юмор: с тобой канал стал по-настоящему живым и весёлым.',
   };
 }
 
@@ -591,7 +671,7 @@ describe('YearResultsService.formatGeneralStatistics', () => {
     const text = h.service.formatGeneralStatistics(zeroGeneral(), []);
 
     expect(text).toContain('Итоги 2024 года');
-    expect(text).toContain('опубликовано <b>0</b> постов');
+    expect(text).toContain('Опубликовано <b>0</b> постов.');
     expect(text).not.toContain('обсерваторией');
     expect(text).not.toContain('Пользователи предложили');
     expect(text.endsWith('#итоги_года')).toBe(true);
@@ -641,12 +721,12 @@ describe('YearResultsService.formatGeneralStatistics', () => {
     expect(text).toContain('обращение');
     expect(text).toContain('попал в кринж');
     expect(text).toContain('дубликат');
-    expect(text).toContain('Самым продуктивным днём стал');
-    expect(text).toContain('Самым активным месяцем стал');
+    expect(text).toContain('Самым продуктивным днём стало');
+    expect(text).toContain('Самый активный месяц — <b>март</b>');
     expect(text).toContain('ожидал своей очереди');
     expect(text).toContain('был опубликован');
-    expect(text).toContain('оказался дубликатами');
-    expect(text).toContain('был дубликатами');
+    expect(text).toContain('оказался дубликатом');
+    expect(text).toContain('доля дубликатов — <b>1%</b>');
     expect(text).toContain('человеку были');
     expect(text).toContain('публикуется');
   });
@@ -688,7 +768,7 @@ describe('YearResultsService.formatGeneralStatistics', () => {
 
     expect(text).toContain('были найдены обсерваторией');
     expect(text).toContain('были опубликованы');
-    expect(text).toContain('Самым активным месяцем стали');
+    expect(text).toContain('Самый активный месяц — <b>март</b>');
     expect(text).toContain('попали');
     expect(text).toContain('оказались дубликатами');
     expect(text).toContain('попадают в публикацию');
@@ -720,9 +800,9 @@ describe('YearResultsService.formatGeneralStatistics', () => {
 
     const text = h.service.formatGeneralStatistics(general, []);
 
-    expect(text).toContain('Система нашла <b>2</b> дубликатов');
+    expect(text).toContain('Система нашла <b>2</b> дубликата');
     expect(text).toContain('оказались дубликатами');
-    expect(text).toContain('были дубликатами');
+    expect(text).toContain('доля дубликатов — <b>50%</b>');
     expect(text).toContain('написали');
     expect(text).not.toContain('обсерваторией');
   });
@@ -765,7 +845,7 @@ describe('YearResultsService.formatGeneralStatistics', () => {
 
     // кринж есть и дубликатов больше одного — множественная форма
     expect(text).toContain('попали в кринж');
-    expect(text).toContain('а система нашла <b>4</b> дубликатов');
+    expect(text).toContain('а система нашла <b>4</b> дубликата');
     // лидеры найдены во второй итерации reduce
     expect(text).toContain('<b>8</b> постов от одного автора');
     expect(text).toContain('<b>5</b> постов от одного автора');
@@ -789,6 +869,102 @@ describe('YearResultsService.formatGeneralStatistics', () => {
   });
 });
 
+describe('YearResultsService.formatGeneralStatisticsForChannel', () => {
+  const general = zeroGeneral({
+    year: 2024,
+    totalMemes: 42,
+    memesFromObservatory: 7,
+    totalProposedByUsers: 20,
+    memesFromUsers: 10,
+    totalAuthors: 5,
+    activeDaysWithMemes: 100,
+    cringeMemes: 3,
+    duplicatesFound: 2,
+    duplicatesPercentage: 10,
+    totalModeratedMessages: 50,
+    textMessagesToAdmin: 4,
+    adminRepliedToMessages: 2,
+    adminReplyPercentage: 50,
+    mostProductiveDay: new Date('2024-03-05'),
+    mostProductiveDayCount: 4,
+    mostActiveMonth: 'март',
+    mostActiveMonthCount: 12,
+    leastActiveMonth: 'июль',
+    leastActiveMonthCount: 1,
+    mostPopularPublicationMode: 'утро',
+    averageTimeToModeration: 30,
+    averageTimeFromModerationToPublication: 48,
+    longestQueueDate: new Date('2024-05-01'),
+    longestQueueLength: 6,
+  });
+  const users = [{ totalProposed: 20, totalPublished: 18, totalCringe: 1 }];
+
+  it('использует AI-текст, когда нарратор вернул валидный ответ', async () => {
+    const deepseek = { completeJson: jest.fn().mockResolvedValue(validGeneralNarration()) };
+    const h = createHarness({ deepseek, config: { yearResultsAiEnabled: true } });
+
+    const text = await h.service.formatGeneralStatisticsForChannel(general, users);
+
+    expect(text).toContain('<b>Итоги 2024 года</b>');
+    expect(text).toContain('<b>Главное за год</b>');
+    expect(text).toContain('• Авторы предложили <b>20</b> постов, а в канал попало <b>10</b> из них.');
+    expect(text.endsWith('#итоги_года')).toBe(true);
+    expect(deepseek.completeJson).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.stringContaining('"year":2024'),
+      expect.objectContaining({ label: 'year-results:general' })
+    );
+  });
+
+  it('откатывается к шаблону, когда модель вернула null', async () => {
+    const deepseek = { completeJson: jest.fn().mockResolvedValue(null) };
+    const h = createHarness({ deepseek });
+
+    const text = await h.service.formatGeneralStatisticsForChannel(general, []);
+
+    expect(text).toBe(h.service.formatGeneralStatistics(general, []));
+  });
+
+  it('откатывается к шаблону, когда вызов модели упал', async () => {
+    const deepseek = { completeJson: jest.fn().mockRejectedValue(new Error('boom')) };
+    const h = createHarness({ deepseek });
+
+    const text = await h.service.formatGeneralStatisticsForChannel(general, []);
+
+    expect(text).toBe(h.service.formatGeneralStatistics(general, []));
+  });
+
+  it('откатывается к шаблону, если нарратор неожиданно бросил исключение', async () => {
+    const deepseek = { completeJson: jest.fn().mockResolvedValue(validNarration()) };
+    const h = createHarness({ deepseek });
+    jest
+      .spyOn((h.service as any).aiNarrator, 'composeGeneral')
+      .mockRejectedValue(new Error('unexpected'));
+
+    const text = await h.service.formatGeneralStatisticsForChannel(general, []);
+
+    expect(text).toBe(h.service.formatGeneralStatistics(general, []));
+  });
+
+  it('не вызывает модель при выключенном флаге', async () => {
+    const deepseek = { completeJson: jest.fn().mockResolvedValue(validGeneralNarration()) };
+    const h = createHarness({ deepseek, config: { yearResultsAiEnabled: false } });
+
+    const text = await h.service.formatGeneralStatisticsForChannel(general, []);
+
+    expect(deepseek.completeJson).not.toHaveBeenCalled();
+    expect(text).toBe(h.service.formatGeneralStatistics(general, []));
+  });
+
+  it('работает без DeepSeekService (конструктор с 10 аргументами)', async () => {
+    const h = createHarness();
+
+    const text = await h.service.formatGeneralStatisticsForChannel(general, []);
+
+    expect(text).toBe(h.service.formatGeneralStatistics(general, []));
+  });
+});
+
 describe('YearResultsService.publishGeneralStatistics', () => {
   it('публикует текст с inline-кнопкой', async () => {
     const h = createHarness();
@@ -804,6 +980,31 @@ describe('YearResultsService.publishGeneralStatistics', () => {
       h.baseConfigService.memeChanelId,
       expect.stringContaining('Итоги 2024 года'),
       expect.objectContaining({ parse_mode: 'HTML', reply_markup: expect.anything() })
+    );
+  });
+
+  it('публикует AI-нарратив общего поста', async () => {
+    const deepseek = { completeJson: jest.fn().mockResolvedValue(validGeneralNarration()) };
+    const h = createHarness({ deepseek });
+    const general = zeroGeneral({
+      year: 2024,
+      totalMemes: 42,
+      memesFromObservatory: 7,
+      totalProposedByUsers: 20,
+      memesFromUsers: 10,
+      mostActiveMonth: 'март',
+      mostActiveMonthCount: 12,
+    });
+    jest.spyOn(h.service, 'getYearResults').mockResolvedValue({ general, users: [] });
+    h.bot.api.getMe.mockResolvedValue({ username: 'memebot' });
+    h.bot.api.sendMessage.mockResolvedValue({ message_id: 1 });
+
+    await h.service.publishGeneralStatistics(2024);
+
+    expect(h.bot.api.sendMessage).toHaveBeenCalledWith(
+      h.baseConfigService.memeChanelId,
+      expect.stringContaining('В <b>2024</b> году наш канал выпустил <b>42</b> поста'),
+      expect.objectContaining({ parse_mode: 'HTML' })
     );
   });
 });
@@ -863,6 +1064,11 @@ describe('YearResultsService.publishPersonalStatistics', () => {
     expect(h.yearResultRepository.update).toHaveBeenCalledWith(
       { year: 2024, userId: entity.userId },
       expect.objectContaining({ isPublished: true, publishedAt: expect.any(Date) })
+    );
+    // Детерминированный шаблон в кэш не пишется
+    expect(h.yearResultRepository.update).not.toHaveBeenCalledWith(
+      { year: 2024, userId: entity.userId },
+      expect.objectContaining({ personalMessage: expect.any(String) })
     );
   });
 
@@ -927,6 +1133,7 @@ describe('YearResultsService.publishPersonalStatistics', () => {
     await h.service.publishPersonalStatistics(2024);
 
     expect(h.bot.api.sendMessage).toHaveBeenCalledTimes(3);
+    // Шаблон не кэшируется, а запись не помечена опубликованной
     expect(h.yearResultRepository.update).not.toHaveBeenCalled();
     expect(errorSpy).toHaveBeenCalledWith(
       expect.stringContaining('after all retries'),
@@ -947,6 +1154,243 @@ describe('YearResultsService.publishPersonalStatistics', () => {
 
     expect(h.bot.api.sendMessage).toHaveBeenCalledTimes(3);
     expect(h.yearResultRepository.update).not.toHaveBeenCalled();
+  });
+
+  it('отправляет AI-текст персонального сообщения и сохраняет его', async () => {
+    const deepseek = { completeJson: jest.fn().mockResolvedValue(validPersonalNarration()) };
+    const h = createHarness({ deepseek });
+    const entity = savedEntity();
+    h.yearResultRepository.find
+      .mockResolvedValueOnce([entity])
+      .mockResolvedValueOnce([entity]);
+    h.bot.api.sendMessage.mockResolvedValue({ message_id: 1 });
+    h.yearResultRepository.update.mockResolvedValue({ affected: 1 });
+    jest.spyOn(h.service as any, 'delay').mockResolvedValue(undefined);
+
+    await h.service.publishPersonalStatistics(2024);
+
+    expect(h.bot.api.sendMessage).toHaveBeenCalledWith(
+      entity.userId,
+      expect.stringContaining('Твой <b>2024</b> год получился ярким'),
+      { parse_mode: 'HTML' }
+    );
+    expect(h.yearResultRepository.update).toHaveBeenCalledWith(
+      { year: 2024, userId: entity.userId },
+      { personalMessage: expect.stringContaining('Твой <b>2024</b> год получился ярким') }
+    );
+    expect(h.yearResultRepository.update).toHaveBeenCalledWith(
+      { year: 2024, userId: entity.userId },
+      expect.objectContaining({ isPublished: true, publishedAt: expect.any(Date) })
+    );
+  });
+
+  it('использует сохранённый AI-текст при публикации без вызова модели', async () => {
+    const deepseek = { completeJson: jest.fn() };
+    const h = createHarness({ deepseek });
+    const entity = savedEntity();
+    const cached = '<b>Твои итоги 2024 года</b>\n\nКэшированный AI-текст';
+    h.yearResultRepository.find
+      .mockResolvedValueOnce([entity])
+      .mockResolvedValueOnce([entity]);
+    h.yearResultRepository.findOne.mockResolvedValue({ personalMessage: cached });
+    h.bot.api.sendMessage.mockResolvedValue({ message_id: 1 });
+    h.yearResultRepository.update.mockResolvedValue({ affected: 1 });
+    jest.spyOn(h.service as any, 'delay').mockResolvedValue(undefined);
+
+    await h.service.publishPersonalStatistics(2024);
+
+    expect(deepseek.completeJson).not.toHaveBeenCalled();
+    expect(h.bot.api.sendMessage).toHaveBeenCalledWith(entity.userId, cached, {
+      parse_mode: 'HTML',
+    });
+    expect(h.yearResultRepository.update).not.toHaveBeenCalledWith(
+      { year: 2024, userId: entity.userId },
+      expect.objectContaining({ personalMessage: expect.any(String) })
+    );
+  });
+});
+
+describe('YearResultsService.formatPersonalMessageWithAi', () => {
+  const user = personalUser();
+
+  it('генерирует AI-текст, сохраняет и возвращает его', async () => {
+    const deepseek = { completeJson: jest.fn().mockResolvedValue(validPersonalNarration()) };
+    const h = createHarness({ deepseek });
+    h.yearResultRepository.findOne.mockResolvedValue(undefined);
+    h.yearResultRepository.update.mockResolvedValue({ affected: 1 });
+
+    const text = await h.service.formatPersonalMessageWithAi(user, 2024, 90, 10);
+
+    expect(text).toContain('Твой <b>2024</b> год получился ярким');
+    expect(h.yearResultRepository.findOne).toHaveBeenCalledWith({
+      where: { year: 2024, userId: user.userId },
+    });
+    expect(h.yearResultRepository.update).toHaveBeenCalledWith(
+      { year: 2024, userId: user.userId },
+      { personalMessage: text }
+    );
+    expect(deepseek.completeJson).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.stringContaining('"totalProposed":10'),
+      expect.objectContaining({ label: 'year-results:personal' })
+    );
+  });
+
+  it('возвращает сохранённый текст без вызова модели и без записи', async () => {
+    const deepseek = { completeJson: jest.fn() };
+    const h = createHarness({ deepseek });
+    h.yearResultRepository.findOne.mockResolvedValue({
+      personalMessage: '<b>Твои итоги 2024 года</b>\n\nИз кэша',
+    });
+
+    const text = await h.service.formatPersonalMessageWithAi(user, 2024, 90, 10);
+
+    expect(text).toBe('<b>Твои итоги 2024 года</b>\n\nИз кэша');
+    expect(deepseek.completeJson).not.toHaveBeenCalled();
+    expect(h.yearResultRepository.update).not.toHaveBeenCalled();
+  });
+
+  it('генерирует текст, если сохранённая строка без кэша', async () => {
+    const deepseek = { completeJson: jest.fn().mockResolvedValue(validPersonalNarration()) };
+    const h = createHarness({ deepseek });
+    h.yearResultRepository.findOne.mockResolvedValue({ personalMessage: null });
+    h.yearResultRepository.update.mockResolvedValue({ affected: 1 });
+
+    const text = await h.service.formatPersonalMessageWithAi(user, 2024, 90, 10);
+
+    expect(text).toContain('Твой <b>2024</b> год получился ярким');
+    expect(deepseek.completeJson).toHaveBeenCalledTimes(1);
+  });
+
+  it('откатывается к шаблону, когда модель вернула null, и не кэширует шаблон', async () => {
+    const deepseek = { completeJson: jest.fn().mockResolvedValue(null) };
+    const h = createHarness({ deepseek });
+    h.yearResultRepository.findOne.mockResolvedValue(undefined);
+    h.yearResultRepository.update.mockResolvedValue({ affected: 1 });
+    const expected = (h.service as any).formatPersonalMessage(user, 2024, 90, 10);
+
+    const text = await h.service.formatPersonalMessageWithAi(user, 2024, 90, 10);
+
+    expect(text).toBe(expected);
+    expect(h.yearResultRepository.update).not.toHaveBeenCalled();
+  });
+
+  it('откатывается к шаблону, когда вызов модели упал, и не кэширует шаблон', async () => {
+    const deepseek = { completeJson: jest.fn().mockRejectedValue(new Error('boom')) };
+    const h = createHarness({ deepseek });
+    h.yearResultRepository.findOne.mockResolvedValue(undefined);
+    h.yearResultRepository.update.mockResolvedValue({ affected: 1 });
+
+    const text = await h.service.formatPersonalMessageWithAi(user, 2024, 90, 10);
+
+    expect(text).toContain('<b>Твоя активность</b>');
+    expect(h.yearResultRepository.update).not.toHaveBeenCalled();
+  });
+
+  it('откатывается к шаблону, если нарратор неожиданно бросил исключение', async () => {
+    const deepseek = { completeJson: jest.fn().mockResolvedValue(validPersonalNarration()) };
+    const h = createHarness({ deepseek });
+    h.yearResultRepository.findOne.mockResolvedValue(undefined);
+    h.yearResultRepository.update.mockResolvedValue({ affected: 1 });
+    jest
+      .spyOn((h.service as any).aiNarrator, 'composePersonal')
+      .mockRejectedValue(new Error('unexpected'));
+
+    const text = await h.service.formatPersonalMessageWithAi(user, 2024, 90, 10);
+
+    expect(text).toContain('<b>Твоя активность</b>');
+    expect(h.yearResultRepository.update).not.toHaveBeenCalled();
+  });
+
+  it('не вызывает модель при выключенном флаге и не кэширует шаблон', async () => {
+    const deepseek = { completeJson: jest.fn().mockResolvedValue(validPersonalNarration()) };
+    const h = createHarness({ deepseek, config: { yearResultsAiEnabled: false } });
+    h.yearResultRepository.findOne.mockResolvedValue(undefined);
+    h.yearResultRepository.update.mockResolvedValue({ affected: 1 });
+
+    const text = await h.service.formatPersonalMessageWithAi(user, 2024, 90, 10);
+
+    expect(deepseek.completeJson).not.toHaveBeenCalled();
+    expect(text).toContain('<b>Твоя активность</b>');
+    expect(h.yearResultRepository.update).not.toHaveBeenCalled();
+  });
+
+  it('работает без DeepSeekService (конструктор с 10 аргументами)', async () => {
+    const h = createHarness();
+    h.yearResultRepository.findOne.mockResolvedValue(undefined);
+    h.yearResultRepository.update.mockResolvedValue({ affected: 1 });
+
+    const text = await h.service.formatPersonalMessageWithAi(user, 2024, 90, 10);
+
+    expect(text).toContain('<b>Твоя активность</b>');
+    expect(h.yearResultRepository.update).not.toHaveBeenCalled();
+  });
+
+  it('продолжает работу, если чтение кэша упало', async () => {
+    const deepseek = { completeJson: jest.fn().mockResolvedValue(validPersonalNarration()) };
+    const h = createHarness({ deepseek });
+    h.yearResultRepository.findOne.mockRejectedValue(new Error('db read failed'));
+    // Мок без UpdateResult (undefined) — guard не должен падать
+    h.yearResultRepository.update.mockResolvedValue(undefined);
+
+    const text = await h.service.formatPersonalMessageWithAi(user, 2024, 90, 10);
+
+    expect(text).toContain('Твой <b>2024</b> год получился ярким');
+  });
+
+  it('логирует предупреждение, если запись кэша не затронула строку', async () => {
+    const deepseek = { completeJson: jest.fn().mockResolvedValue(validPersonalNarration()) };
+    const h = createHarness({ deepseek });
+    h.yearResultRepository.findOne.mockResolvedValue(undefined);
+    h.yearResultRepository.update.mockResolvedValue({ affected: 0 });
+
+    const text = await h.service.formatPersonalMessageWithAi(user, 2024, 90, 10);
+
+    expect(text).toContain('Твой <b>2024</b> год получился ярким');
+    expect(Logger.prototype.warn).toHaveBeenCalledWith(
+      expect.stringContaining('not persisted')
+    );
+  });
+
+  it('возвращает текст, даже если сохранение кэша упало', async () => {
+    const deepseek = { completeJson: jest.fn().mockResolvedValue(validPersonalNarration()) };
+    const h = createHarness({ deepseek });
+    h.yearResultRepository.findOne.mockResolvedValue(undefined);
+    h.yearResultRepository.update.mockRejectedValue(new Error('db write failed'));
+
+    const text = await h.service.formatPersonalMessageWithAi(user, 2024, 90, 10);
+
+    expect(text).toContain('Твой <b>2024</b> год получился ярким');
+  });
+});
+
+describe('YearResultsService Nest DI', () => {
+  it('получает DeepSeekService через DI и создаёт AI-нарратор', async () => {
+    const repo = {};
+    const deepseek = { completeJson: jest.fn() };
+    const moduleRef = await Test.createTestingModule({
+      providers: [
+        YearResultsService,
+        { provide: getRepositoryToken(YearResultEntity), useValue: repo },
+        { provide: getRepositoryToken(UserRequestEntity), useValue: repo },
+        { provide: getRepositoryToken(CringePostEntity), useValue: repo },
+        { provide: getRepositoryToken(PublishedPostHashesEntity), useValue: repo },
+        { provide: getRepositoryToken(PostSchedulerEntity), useValue: repo },
+        { provide: getRepositoryToken(ObservatoryPostEntity), useValue: repo },
+        { provide: BOT, useValue: { api: { getMe: jest.fn(), sendMessage: jest.fn() } } },
+        { provide: BaseConfigService, useValue: { memeChanelId: -1, ownerId: 1 } },
+        { provide: CLOCK, useValue: { now: jest.fn(), timestamp: jest.fn() } },
+        {
+          provide: RANDOM,
+          useValue: { next: jest.fn(), int: jest.fn(), pick: jest.fn() },
+        },
+        { provide: DeepSeekService, useValue: deepseek },
+      ],
+    }).compile();
+
+    const service = moduleRef.get(YearResultsService);
+    expect((service as any).deepseek).toBe(deepseek);
+    expect((service as any).aiNarrator).not.toBeNull();
   });
 });
 
@@ -993,8 +1437,8 @@ describe('YearResultsService.formatPersonalMessage', () => {
     expect(text).toContain('Первый пост ты предложил');
     expect(text).toContain('был опубликован');
     expect(text).toContain('попал в кринж');
-    expect(text).toContain('самая длинная серия составила');
-    expect(text).toContain('мемной волне');
+    expect(text).toContain('Самая длинная серия — <b>2</b> дня подряд');
+    expect(text).toContain('Самый продуктивный день — <b>1 февраля</b>');
     expect(text).toContain('отличный результат');
     expect(text).toContain('Чаще всего ты предлагал посты');
     expect(text).toContain('ты хорошо следишь за уникальностью');

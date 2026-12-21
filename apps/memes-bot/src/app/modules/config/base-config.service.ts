@@ -196,6 +196,17 @@ export class BaseConfigService {
     return `${raw}`.toLowerCase() !== 'false';
   }
 
+  /**
+   * AI-нарратор общего поста итогов года. По умолчанию включён: текст пишет
+   * главная модель DeepSeek, при ошибке/невалидном ответе используется
+   * детерминированный шаблон. `false` — всегда только шаблон.
+   */
+  get yearResultsAiEnabled(): boolean {
+    const raw = this.configService.get<string>('YEAR_RESULTS_AI_ENABLED');
+    if (raw === undefined || raw === null || `${raw}`.trim() === '') return true;
+    return `${raw}`.trim().toLowerCase() !== 'false';
+  }
+
   /** Глобальный лимит запросов к DeepSeek в сутки (0 = безлимит). */
   get deepseekDailyRequestLimit(): number {
     return this.getNumber('DEEPSEEK_DAILY_REQUEST_LIMIT', 2000);

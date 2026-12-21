@@ -57,6 +57,7 @@ describe('YearResultsFormatter склонения', () => {
     getAuthorsWord: { 1: 'автор', 2: 'автора', 5: 'авторов', 11: 'авторов' },
     getTimesWord: { 1: 'раз', 2: 'раза', 5: 'раз', 11: 'раз' },
     getAppealWord: { 1: 'обращение', 2: 'обращения', 5: 'обращений', 11: 'обращений' },
+    getDuplicatesWord: { 1: 'дубликат', 2: 'дубликата', 5: 'дубликатов', 11: 'дубликатов' },
   };
 
   it.each(Object.keys(expectations))('%s выбирает формы', (method) => {
@@ -73,11 +74,43 @@ describe('YearResultsFormatter.formatGeneralStatistics', () => {
   it('печатает минимальный текст и заканчивается хэштегом', () => {
     const text = formatter.formatGeneralStatistics(general(), []);
 
-    expect(text).toContain('🎉 <b>Итоги 2024 года</b>');
-    expect(text).toContain('опубликовано <b>0</b> постов');
+    expect(text).toContain('<b>Итоги 2024 года</b>');
+    expect(text).toContain('<b>Канал за год</b>');
+    expect(text).toContain('• Опубликовано <b>0</b> постов.');
     expect(text).not.toContain('обсерваторией');
     expect(text).not.toContain('Пользователи предложили');
+    expect(text).not.toContain('Обращения и модерация');
+    expect(text).not.toContain('Герои года');
     expect(text.endsWith('#итоги_года')).toBe(true);
+  });
+
+  it('разбивает текст на разделы, заголовки и пункты', () => {
+    const text = formatter.formatGeneralStatistics(
+      general({
+        totalMemes: 10,
+        totalProposedByUsers: 5,
+        memesFromUsers: 4,
+        textMessagesToAdmin: 1,
+        adminRepliedToMessages: 1,
+        adminReplyPercentage: 100,
+        mostActiveMonth: 'март',
+        mostActiveMonthCount: 3,
+        mostPopularPublicationMode: 'утро',
+      }),
+      [{ totalProposed: 5, totalPublished: 3, totalCringe: 0 }]
+    );
+
+    expect(text).toContain('• Пользователи предложили <b>5</b> постов.');
+    expect(text).toContain(
+      '• Опубликовано <b>4</b> из них (<b>80%</b>) — это <b>40%</b> всех постов канала.'
+    );
+    expect(text).toContain('<b>Обращения и модерация</b>');
+    expect(text).toContain('<b>Герои года</b>');
+    expect(text).toContain('• Самый активный месяц — <b>март</b>: <b>3</b> поста.');
+    expect(text).not.toContain('Самый спокойный месяц');
+    // Пустые строки между разделами
+    expect(text).toContain('\n\n<b>Канал за год</b>');
+    expect(text).toContain('\n\n#итоги_года');
   });
 
   it('печатает единичные формы и обсерваторию', () => {
@@ -123,12 +156,14 @@ describe('YearResultsFormatter.formatGeneralStatistics', () => {
     expect(text).toContain('на <b>1</b> обращение');
     expect(text).toContain('попал в кринж');
     expect(text).toContain('дубликат');
-    expect(text).toContain('Самым продуктивным днём стал');
-    expect(text).toContain('Самым активным месяцем стал');
+    expect(text).toContain('Самым продуктивным днём стало');
+    expect(text).toContain('предложен <b>1</b> пост');
+    expect(text).toContain('Самый активный месяц — <b>март</b>');
+    expect(text).toContain('Самый спокойный месяц — <b>июль</b>');
     expect(text).toContain('ожидал своей очереди');
     expect(text).toContain('был опубликован');
-    expect(text).toContain('оказался дубликатами');
-    expect(text).toContain('был дубликатами');
+    expect(text).toContain('оказался дубликатом');
+    expect(text).toContain('доля дубликатов — <b>1%</b>');
     expect(text).toContain('человеку были');
     expect(text).toContain('публикуется');
   });
@@ -169,7 +204,7 @@ describe('YearResultsFormatter.formatGeneralStatistics', () => {
 
     expect(text).toContain('были найдены обсерваторией');
     expect(text).toContain('были опубликованы');
-    expect(text).toContain('Самым активным месяцем стали');
+    expect(text).toContain('Самый активный месяц — <b>март</b>');
     expect(text).toContain('попали');
     expect(text).toContain('оказались дубликатами');
     expect(text).toContain('попадают в публикацию');
@@ -197,9 +232,9 @@ describe('YearResultsFormatter.formatGeneralStatistics', () => {
       []
     );
 
-    expect(text).toContain('Система нашла <b>2</b> дубликатов');
+    expect(text).toContain('Система нашла <b>2</b> дубликата');
     expect(text).toContain('оказались дубликатами');
-    expect(text).toContain('были дубликатами');
+    expect(text).toContain('доля дубликатов — <b>50%</b>');
     expect(text).toContain('написали');
     expect(text).not.toContain('обсерваторией');
   });
@@ -232,6 +267,38 @@ describe('YearResultsFormatter.formatGeneralStatistics', () => {
     expect(text).not.toContain('кринж-кинг');
     expect(text).not.toContain('синергию');
     expect(text).not.toContain('упорный подписчик');
+    expect(text).toContain('людям были');
+  });
+
+  it('пропускает бонусы лидеров, когда у авторов мало предложений', () => {
+    const text = formatter.formatGeneralStatistics(general({ totalMemes: 2 }), [
+      { totalProposed: 5, totalPublished: 2, totalCringe: 0 },
+    ]);
+
+    expect(text).toContain('Есть настоящий мемный мастер');
+    expect(text).not.toContain('кринж-кинг');
+    expect(text).not.toContain('синергию');
+    expect(text).not.toContain('упорный подписчик');
+  });
+
+  it('печатает только активный месяц без спокойного и спокойный без активного', () => {
+    const onlyActive = formatter.formatGeneralStatistics(
+      general({ totalMemes: 1, mostActiveMonth: 'май', mostActiveMonthCount: 1 }),
+      []
+    );
+    expect(onlyActive).toContain('Самый активный месяц — <b>май</b>: <b>1</b> пост.');
+    expect(onlyActive).not.toContain('Самый спокойный месяц');
+
+    const noActive = formatter.formatGeneralStatistics(
+      general({
+        totalMemes: 1,
+        leastActiveMonth: 'июнь',
+        leastActiveMonthCount: 2,
+      }),
+      []
+    );
+    expect(noActive).not.toContain('Самый активный месяц');
+    expect(noActive).not.toContain('Самый спокойный месяц');
   });
 });
 
@@ -282,7 +349,7 @@ describe('YearResultsFormatter.formatUserDetailMessage', () => {
       2024
     );
 
-    expect(text).toContain('👤 <b>@vasya</b>');
+    expect(text).toContain('<b>@vasya</b>');
     expect(text).toContain('Статистика за 2024 год');
     expect(text).toContain('Первый пост: 5 января 2024');
     expect(text).toContain('Самая длинная серия: 3 дня');
@@ -329,14 +396,16 @@ describe('YearResultsFormatter.formatPersonalMessage', () => {
     );
 
     expect(text).toContain('Твои итоги 2024 года');
+    expect(text).toContain('<b>Твоя активность</b>');
     expect(text).toContain('Первый пост ты предложил');
     expect(text).toContain('был опубликован');
     expect(text).toContain('попал в кринж');
-    expect(text).toContain('самая длинная серия составила');
-    expect(text).toContain('мемной волне');
+    expect(text).toContain('Самая длинная серия — <b>2</b> дня подряд');
+    expect(text).toContain('Самый продуктивный день — <b>1 февраля</b>: ты предложил <b>2</b> поста');
     expect(text).toContain('отличный результат');
     expect(text).toContain('Чаще всего ты предлагал посты');
     expect(text).toContain('ты хорошо следишь за уникальностью');
+    expect(text).toContain('Спасибо, что был со мной в этом году');
   });
 
   it('обрабатывает невалидную дату, часы и «неплохо»', () => {
@@ -436,6 +505,83 @@ describe('YearResultsFormatter.formatPersonalMessage', () => {
       NOW
     );
 
-    expect(text).toContain('самая длинная серия составила <b>5</b> дней подряд');
+    expect(text).toContain('Самая длинная серия — <b>5</b> дней подряд');
+  });
+
+  it('не печатает пустой блок результатов без дополнительных метрик', () => {
+    const text = formatter.formatPersonalMessage(
+      user({
+        totalProposed: 1,
+        totalPublished: 1,
+        totalCringe: 0,
+        activeDays: 0,
+        longestStreak: 0,
+        mostProductiveDay: undefined,
+        mostProductiveDayCount: undefined,
+        approvalRate: undefined,
+        averageTimeToPublication: undefined,
+        mostActiveTimeOfDay: undefined,
+        duplicatesCount: undefined,
+        duplicatesPercentage: undefined,
+        firstProposalDate: new Date('invalid'),
+      }),
+      2024,
+      100,
+      1,
+      NOW
+    );
+
+    expect(text).toContain('За этот год ты предложил <b>1</b> пост.');
+    expect(text).toContain('Из них <b>1</b> пост был опубликован.');
+    expect(text).not.toContain('Твои результаты');
+    expect(text).toContain('Спасибо, что был со мной в этом году');
+  });
+});
+
+describe('YearResultsFormatter без эмодзи', () => {
+  const formatter = new YearResultsFormatter();
+  // Эмодзи/пиктограммы, variation selectors, ZWJ и keycap-комбинации
+  const EMOJI = new RegExp('(?:\\p{Extended_Pictographic}|\\uFE0E|\\uFE0F|\\u200D|\\u20E3)', 'u');
+
+  it('шаблоны общих/персональных/предпросмотра/деталей не содержат эмодзи', () => {
+    const generalText = formatter.formatGeneralStatistics(
+      general({
+        year: 2024,
+        totalMemes: 10,
+        memesFromObservatory: 3,
+        totalProposedByUsers: 5,
+        memesFromUsers: 4,
+        textMessagesToAdmin: 1,
+        adminRepliedToMessages: 1,
+        adminReplyPercentage: 100,
+        mostActiveMonth: 'март',
+        mostActiveMonthCount: 3,
+        mostPopularPublicationMode: 'утро',
+      }),
+      [{ totalProposed: 5, totalPublished: 3, totalCringe: 1 }]
+    );
+    const personalText = formatter.formatPersonalMessage(
+      user({
+        mostProductiveDay: new Date('2024-02-01'),
+        mostProductiveDayCount: 2,
+      }),
+      2024,
+      90,
+      10,
+      NOW
+    );
+    const previewText = formatter.formatPreviewMessage({
+      general: general({ year: 2024, totalMemes: 1 }),
+      users: [user()],
+    });
+    const detailText = formatter.formatUserDetailMessage(user(), 2024);
+
+    for (const text of [generalText, personalText, previewText, detailText]) {
+      expect(EMOJI.test(text)).toBe(false);
+    }
+    expect(generalText).toContain('Итоги 2024 года');
+    expect(personalText).toContain('Твои итоги 2024 года');
+    expect(previewText).toContain('Предпросмотр итогов 2024 года');
+    expect(detailText).toContain('Статистика за 2024 год');
   });
 });

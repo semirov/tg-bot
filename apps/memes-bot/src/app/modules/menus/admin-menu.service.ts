@@ -78,7 +78,7 @@ export class AdminMenuService implements OnModuleInit {
       .row()
       .text('📅 Публикации и акции', this.ownerGuard((ctx) => ctx.menu.nav('admin-publications')))
       .row()
-      .text('📊 Итоги года', this.ownerGuard((ctx) => ctx.menu.nav('admin-year-results')))
+      .text('Итоги года', this.ownerGuard((ctx) => ctx.menu.nav('admin-year-results')))
       .row()
       .text('Меню модератора', this.menuPresenter.switchToMenu(moderatorStartMenu))
       .row()
@@ -119,9 +119,9 @@ export class AdminMenuService implements OnModuleInit {
       .back('Назад');
 
     const yearResultsMenu = new Menu<BotContext>('admin-year-results')
-      .text('👀 Предпросмотр', this.ownerGuard(async (ctx) => this.showYearResults(ctx)))
+      .text('Предпросмотр', this.ownerGuard(async (ctx) => this.showYearResults(ctx)))
       .row()
-      .text('🚀 Опубликовать', this.ownerGuard(async (ctx) => this.publishYearResults(ctx)))
+      .text('Опубликовать', this.ownerGuard(async (ctx) => this.publishYearResults(ctx)))
       .row()
       .back('Назад');
 
@@ -582,7 +582,8 @@ export class AdminMenuService implements OnModuleInit {
       const preview = await this.yearResultsService.generateYearResults(currentYear);
 
       // Отправляем общую статистику в том же формате, что будет опубликована
-      const generalMessage = this.yearResultsService.formatGeneralStatistics(
+      // (AI-нарратор с откатом к детерминированному шаблону)
+      const generalMessage = await this.yearResultsService.formatGeneralStatisticsForChannel(
         preview.general,
         preview.users
       );
@@ -634,8 +635,8 @@ export class AdminMenuService implements OnModuleInit {
       ((allResults.length - userPosition + 1) / allResults.length) * 100
     );
 
-    // Используем тот же метод форматирования, что и для отправки пользователям
-    const message = this.yearResultsService['formatPersonalMessage'](
+    // Тот же AI/шаблонный текст, что будет отправлен пользователю (кэшируется)
+    const message = await this.yearResultsService.formatPersonalMessageWithAi(
       user,
       year,
       percentile,

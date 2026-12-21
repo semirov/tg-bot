@@ -6,6 +6,7 @@ import { PostSchedulerEntity } from '../bot/entities/post-scheduler.entity';
 import { PublishedPostHashesEntity } from '../bot/entities/published-post-hashes.entity';
 import { UserRequestEntity } from '../bot/entities/user-request.entity';
 import { AppConfigModule } from '../config/app-config.module';
+import { LlmModule } from '../llm/llm.module';
 import { ObservatoryPostEntity } from '../observatory/entities/observatory-post.entity';
 import { YearResultEntity } from './entities/year-result.entity';
 import { YearResultsService } from './services/year-results.service';
@@ -14,6 +15,7 @@ import { YearResultsService } from './services/year-results.service';
   imports: [
     AppConfigModule,
     BotModule,
+    LlmModule,
     TypeOrmModule.forFeature([
       YearResultEntity,
       UserRequestEntity,

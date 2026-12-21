@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Bot, InlineKeyboard } from 'grammy';
 import { Repository } from 'typeorm';
@@ -9,6 +9,7 @@ import { UserRequestEntity } from '../../bot/entities/user-request.entity';
 import { BotContext } from '../../bot/interfaces/bot-context.interface';
 import { BOT } from '../../bot/providers/bot.provider';
 import { BaseConfigService } from '../../config/base-config.service';
+import { DeepSeekService } from '../../llm/services/deepseek.service';
 import { ObservatoryPostEntity } from '../../observatory/entities/observatory-post.entity';
 import { CLOCK, Clock } from '../../../shared/clock';
 import { RANDOM, Random } from '../../../shared/random';
@@ -18,6 +19,7 @@ import {
   YearGeneralStatistics,
   YearResultsPreview,
 } from '../interfaces/year-statistics.interface';
+import { YearResultsAiNarrator } from './year-results.ai-narrator';
 import { YearResultsFormatter } from './year-results.formatter';
 import { YearStatisticsQuery } from './year-statistics.query';
 
@@ -35,6 +37,7 @@ export class YearResultsService {
 
   private readonly formatter: YearResultsFormatter;
   private readonly statisticsQuery: YearStatisticsQuery;
+  private readonly aiNarrator: YearResultsAiNarrator | null;
 
   constructor(
     @InjectRepository(YearResultEntity)
@@ -52,7 +55,8 @@ export class YearResultsService {
     @Inject(BOT) private bot: Bot<BotContext>,
     private baseConfigService: BaseConfigService,
     @Inject(CLOCK) private clock: Clock,
-    @Inject(RANDOM) private random: Random
+    @Inject(RANDOM) private random: Random,
+    @Optional() private readonly deepseek?: DeepSeekService
   ) {
     this.formatter = new YearResultsFormatter();
     this.statisticsQuery = new YearStatisticsQuery(
@@ -61,6 +65,11 @@ export class YearResultsService {
       this.postSchedulerRepository,
       this.observatoryPostRepository
     );
+    // AI-нарратор опционален: без DeepSeekService (например, в старых
+    // white-box тестах с 10 аргументами) работает только детерминированный шаблон.
+    this.aiNarrator = this.deepseek
+      ? new YearResultsAiNarrator(this.deepseek, this.baseConfigService)
+      : null;
   }
 
   /**
@@ -182,13 +191,40 @@ export class YearResultsService {
   }
 
   /**
+   * Форматирует общую статистику для канала: сначала пробует AI-нарратор
+   * (DeepSeek, главная модель), при любом сбое/выключенном флаге — читаемый
+   * детерминированный шаблон. Используется и публикацией, и админ-предпросмотром,
+   * чтобы предпросмотр совпадал с опубликованным постом.
+   *
+   * @param general общие показатели за год
+   * @param users срез пользовательских показателей для лидеров
+   * @returns HTML-текст общей статистики
+   */
+  public async formatGeneralStatisticsForChannel(
+    general: YearGeneralStatistics,
+    users: Pick<UserYearStatistics, 'totalProposed' | 'totalPublished' | 'totalCringe'>[]
+  ): Promise<string> {
+    if (this.aiNarrator) {
+      try {
+        const narrated = await this.aiNarrator.composeGeneral(general, users);
+        if (narrated) {
+          return narrated;
+        }
+      } catch (error) {
+        this.logger.warn(`Year results AI narration failed: ${String(error)}`);
+      }
+    }
+    return this.formatter.formatGeneralStatistics(general, users);
+  }
+
+  /**
    * Публикует общую статистику в канал.
    *
    * @param year отчётный год
    */
   public async publishGeneralStatistics(year: number): Promise<void> {
     const { general, users } = await this.getYearResults(year);
-    const text = this.formatGeneralStatistics(general, users);
+    const text = await this.formatGeneralStatisticsForChannel(general, users);
 
     const me = await this.bot.api.getMe();
     const inlineKeyboard = new InlineKeyboard().url('Прислать пост', `https://t.me/${me.username}`);
@@ -257,7 +293,12 @@ export class YearResultsService {
           ((allResults.length - userPosition + 1) / allResults.length) * 100
         );
 
-        const text = this.formatPersonalMessage(user, year, percentile, allResults.length);
+        const text = await this.formatPersonalMessageWithAi(
+          user,
+          year,
+          percentile,
+          allResults.length
+        );
 
         // Пытаемся отправить с повторными попытками при временных ошибках
         const maxRetries = 3;
@@ -388,6 +429,79 @@ export class YearResultsService {
 
   /**
    * Форматирует персональное сообщение для пользователя.
+   *
+   * Сначала пытается взять уже сохранённый AI-текст из строки итогов года
+   * (`personalMessage`), затем — AI-нарратор (DeepSeek), при любом сбое —
+   * детерминированный шаблон. В строку сохраняется только AI-текст (шаблон
+   * дёшево пересобрать, и его кэш заморозил бы откат после сбоя модели);
+   * запись fail-safe: ошибка чтения/записи не мешает отправить сообщение.
+   * Один и тот же текст используется в предпросмотре админа и при публикации,
+   * LLM вызывается один раз на пользователя.
+   *
+   * @param user персональная статистика
+   * @param year отчётный год
+   * @param percentile процентиль
+   * @param totalUsers всего пользователей
+   * @returns HTML-текст персонального сообщения
+   */
+  public async formatPersonalMessageWithAi(
+    user: UserYearStatistics,
+    year: number,
+    percentile: number,
+    totalUsers: number
+  ): Promise<string> {
+    // 1. Проверяем сохранённый текст (единый для предпросмотра и публикации)
+    try {
+      const saved = await this.yearResultRepository.findOne({
+        where: { year, userId: user.userId },
+      });
+      if (saved?.personalMessage) {
+        return saved.personalMessage;
+      }
+    } catch (error) {
+      this.logger.warn(`Failed to read cached personal year results: ${String(error)}`);
+    }
+
+    // 2. Генерируем: AI-нарратор или детерминированный шаблон
+    let narrated: string | null = null;
+    if (this.aiNarrator) {
+      try {
+        narrated = await this.aiNarrator.composePersonal(
+          user,
+          year,
+          percentile,
+          totalUsers,
+          this.clock.now()
+        );
+      } catch (error) {
+        this.logger.warn(`Personal year results AI narration failed: ${String(error)}`);
+      }
+    }
+    const text = narrated ?? this.formatPersonalMessage(user, year, percentile, totalUsers);
+
+    // 3. Сохраняем только AI-текст (шаблон детерминирован и не кэшируется);
+    // ошибка чтения/записи не должна ломать отправку
+    if (narrated !== null) {
+      try {
+        const result = await this.yearResultRepository.update(
+          { year, userId: user.userId },
+          { personalMessage: narrated }
+        );
+        if (result?.affected === 0) {
+          this.logger.warn(
+            `Personal year results text was not persisted: no matching row for user ${user.userId}`
+          );
+        }
+      } catch (error) {
+        this.logger.warn(`Failed to persist personal year results text: ${String(error)}`);
+      }
+    }
+
+    return text;
+  }
+
+  /**
+   * Детерминированный шаблон персонального сообщения.
    *
    * @param user персональная статистика
    * @param year отчётный год

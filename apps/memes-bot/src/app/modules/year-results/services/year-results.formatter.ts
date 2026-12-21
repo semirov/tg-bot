@@ -22,6 +22,10 @@ export class YearResultsFormatter {
   /**
    * Форматирует общую статистику для публикации.
    *
+   * Текст разбит на короткие разделы с жирными заголовками и пунктами `•`,
+   * чтобы длинные показатели читались с первого взгляда. Метод остаётся
+   * детерминированным шаблоном (и запасным вариантом для AI-нарратора).
+   *
    * @param general общие показатели за год
    * @param users срез пользовательских показателей для обезличенных лидеров
    * @returns HTML-текст общей статистики
@@ -31,30 +35,37 @@ export class YearResultsFormatter {
     users: Pick<UserYearStatistics, 'totalProposed' | 'totalPublished' | 'totalCringe'>[]
   ): string {
     const year = general.year;
-    let text = `🎉 <b>Итоги ${year} года</b>\n\n`;
+    const sections: string[] = [`<b>Итоги ${year} года</b>`];
 
-    // Основная статистика: всего постов в канале
-    text += `За этот год в канале было опубликовано <b>${
-      general.totalMemes
-    }</b> ${YearResultsFormatter.getPostsWord(general.totalMemes)}. `;
+    // Раздел «Канал за год»: публикации, авторы, активность, кринж и дубликаты
+    const channelLines: string[] = [];
+    channelLines.push(
+      `Опубликовано <b>${general.totalMemes}</b> ${YearResultsFormatter.getPostsWord(
+        general.totalMemes
+      )}.`
+    );
 
     // Статистика по обсерватории
     if (general.memesFromObservatory > 0) {
       const observatoryPercent = Math.round(
         (general.memesFromObservatory / general.totalMemes) * 100
       );
-      text += `Из них <b>${general.memesFromObservatory}</b> ${YearResultsFormatter.getPostsWord(
-        general.memesFromObservatory
-      )} (<b>${observatoryPercent}%</b>) ${
-        general.memesFromObservatory === 1 ? 'был найден' : 'были найдены'
-      } обсерваторией. `;
+      channelLines.push(
+        `Из них <b>${general.memesFromObservatory}</b> ${YearResultsFormatter.getPostsWord(
+          general.memesFromObservatory
+        )} (<b>${observatoryPercent}%</b>) ${
+          general.memesFromObservatory === 1 ? 'был найден' : 'были найдены'
+        } обсерваторией.`
+      );
     }
 
     // Статистика по пользовательским постам
     if (general.totalProposedByUsers > 0) {
-      text += `Пользователи предложили <b>${general.totalProposedByUsers}</b> ${YearResultsFormatter.getPostsWord(
-        general.totalProposedByUsers
-      )}`;
+      channelLines.push(
+        `Пользователи предложили <b>${general.totalProposedByUsers}</b> ${YearResultsFormatter.getPostsWord(
+          general.totalProposedByUsers
+        )}.`
+      );
 
       if (general.memesFromUsers > 0) {
         const userPublishedPercent = Math.round(
@@ -64,193 +75,208 @@ export class YearResultsFormatter {
           (general.memesFromUsers / general.totalMemes) * 100
         );
 
-        text += `, из которых было опубликовано <b>${general.memesFromUsers}</b> (<b>${userPublishedPercent}%</b>), что составило <b>${userFromTotalPercent}%</b> от общего числа постов в канале`;
+        channelLines.push(
+          `Опубликовано <b>${general.memesFromUsers}</b> из них (<b>${userPublishedPercent}%</b>) — это <b>${userFromTotalPercent}%</b> всех постов канала.`
+        );
       }
-
-      text += `. `;
-    }
-
-    // Текстовые сообщения админу
-    if (general.textMessagesToAdmin > 0) {
-      text += `Админу ${general.textMessagesToAdmin === 1 ? 'написали' : 'написали'} <b>${
-        general.textMessagesToAdmin
-      }</b> ${YearResultsFormatter.getTimesWord(general.textMessagesToAdmin)}`;
-
-      if (general.adminRepliedToMessages > 0) {
-        text += `, на <b>${general.adminRepliedToMessages}</b> ${
-          general.adminRepliedToMessages === 1
-            ? 'обращение'
-            : YearResultsFormatter.getAppealWord(general.adminRepliedToMessages)
-        } админ дал ответ (<b>${general.adminReplyPercentage}%</b>)`;
-      }
-
-      text += `. `;
     }
 
     // Количество авторов
     if (general.totalAuthors > 0) {
-      text += `<b>${general.totalAuthors}</b> ${YearResultsFormatter.getAuthorsWord(general.totalAuthors)} ${
-        general.totalAuthors === 1 ? 'создавал' : 'создавали'
-      } контент для канала. `;
+      channelLines.push(
+        `<b>${general.totalAuthors}</b> ${YearResultsFormatter.getAuthorsWord(
+          general.totalAuthors
+        )} ${general.totalAuthors === 1 ? 'создавал' : 'создавали'} контент для канала.`
+      );
     }
 
     // Активные дни
     if (general.activeDaysWithMemes > 0) {
-      text += `Посты предлагались в течение <b>${
-        general.activeDaysWithMemes
-      }</b> ${YearResultsFormatter.getDaysWord(general.activeDaysWithMemes)}`;
+      channelLines.push(
+        `Посты предлагали в течение <b>${general.activeDaysWithMemes}</b> ${YearResultsFormatter.getDaysWord(
+          general.activeDaysWithMemes
+        )}.`
+      );
     }
 
     // Кринж и дубликаты
     const hasCringeOrDuplicates = general.cringeMemes > 0 || general.duplicatesFound > 0;
 
     if (hasCringeOrDuplicates) {
-      text += `. `;
-
+      let line = '';
       if (general.cringeMemes > 0) {
-        text += `<b>${general.cringeMemes}</b> ${YearResultsFormatter.getPostsWord(general.cringeMemes)} ${
-          general.cringeMemes === 1 ? 'попал' : 'попали'
-        } в кринж`;
+        line = `<b>${general.cringeMemes}</b> ${YearResultsFormatter.getPostsWord(
+          general.cringeMemes
+        )} ${general.cringeMemes === 1 ? 'попал' : 'попали'} в кринж`;
 
         if (general.duplicatesFound > 0) {
-          text += `, а система нашла <b>${general.duplicatesFound}</b> ${
-            general.duplicatesFound === 1 ? 'дубликат' : 'дубликатов'
-          }`;
+          line += `, а система нашла <b>${general.duplicatesFound}</b> ${YearResultsFormatter.getDuplicatesWord(
+            general.duplicatesFound
+          )}`;
         }
       } else if (general.duplicatesFound > 0) {
-        text += `Система нашла <b>${general.duplicatesFound}</b> ${
-          general.duplicatesFound === 1 ? 'дубликат' : 'дубликатов'
-        }`;
+        line = `Система нашла <b>${general.duplicatesFound}</b> ${YearResultsFormatter.getDuplicatesWord(
+          general.duplicatesFound
+        )}`;
       }
-
-      text += `.`;
-    } else {
-      text += `. `;
+      channelLines.push(`${line}.`);
     }
 
+    // Статистика по доле дубликатов
+    if (general.duplicatesPercentage !== undefined && general.duplicatesPercentage > 0) {
+      let line = `<b>${general.duplicatesPercentage}%</b> предложенных постов ${
+        general.duplicatesPercentage === 1 ? 'оказался дубликатом' : 'оказались дубликатами'
+      }`;
+
+      if (general.topDuplicateUser && general.topDuplicateUser.duplicatesCount > 0) {
+        line += `, у одного автора доля дубликатов — <b>${general.topDuplicateUser.duplicatesPercentage}%</b>`;
+      }
+      channelLines.push(`${line}.`);
+    }
+
+    // Самый продуктивный день
     if (general.mostProductiveDay && general.mostProductiveDayCount) {
       const productiveDate = format(new Date(general.mostProductiveDay), 'd MMMM', {
         locale: ru,
       });
-      text += ` Самым продуктивным днём ${
-        general.mostProductiveDayCount === 1 ? 'стал' : 'стало'
-      } <b>${productiveDate}</b>, когда было предложено <b>${
-        general.mostProductiveDayCount
-      }</b> ${YearResultsFormatter.getPostsWord(general.mostProductiveDayCount)}.`;
+      channelLines.push(
+        `Самым продуктивным днём стало <b>${productiveDate}</b>: ${
+          general.mostProductiveDayCount === 1 ? 'предложен' : 'предложено'
+        } <b>${general.mostProductiveDayCount}</b> ${YearResultsFormatter.getPostsWord(
+          general.mostProductiveDayCount
+        )}.`
+      );
     }
 
-    // Добавляем статистику по месяцам
+    // Статистика по месяцам
     if (general.mostActiveMonth && general.mostActiveMonthCount) {
-      text += ` Самым активным месяцем ${
-        general.mostActiveMonthCount === 1 ? 'стал' : 'стали'
-      } <b>${general.mostActiveMonth}</b> с <b>${
-        general.mostActiveMonthCount
-      }</b> ${YearResultsFormatter.getPostsWord(general.mostActiveMonthCount)}`;
+      channelLines.push(
+        `Самый активный месяц — <b>${general.mostActiveMonth}</b>: <b>${general.mostActiveMonthCount}</b> ${YearResultsFormatter.getPostsWord(
+          general.mostActiveMonthCount
+        )}.`
+      );
 
       if (general.leastActiveMonth && general.leastActiveMonthCount) {
-        text += `, а самым спокойным — <b>${general.leastActiveMonth}</b> с <b>${
-          general.leastActiveMonthCount
-        }</b> ${YearResultsFormatter.getPostsWord(general.leastActiveMonthCount)}`;
+        channelLines.push(
+          `Самый спокойный месяц — <b>${general.leastActiveMonth}</b>: <b>${general.leastActiveMonthCount}</b> ${YearResultsFormatter.getPostsWord(
+            general.leastActiveMonthCount
+          )}.`
+        );
       }
-      text += `.`;
     }
 
-    // Добавляем статистику по времени публикации (кроме NEXT_INTERVAL)
+    // Популярный режим публикации (кроме NEXT_INTERVAL)
     if (
       general.mostPopularPublicationMode &&
       general.mostPopularPublicationMode !== 'NEXT_INTERVAL'
     ) {
-      text += ` Чаще всего посты публиковались в режиме <b>${general.mostPopularPublicationMode}</b>.`;
+      channelLines.push(
+        `Чаще всего посты публиковались в режиме <b>${general.mostPopularPublicationMode}</b>.`
+      );
     }
 
-    // Добавляем статистику по дубликатам
-    if (general.duplicatesPercentage !== undefined && general.duplicatesPercentage > 0) {
-      text += ` <b>${general.duplicatesPercentage}%</b> предложенных постов ${
-        general.duplicatesPercentage === 1 ? 'оказался' : 'оказались'
-      } дубликатами`;
+    sections.push(
+      [`<b>Канал за год</b>`, ...channelLines.map((line) => `• ${line}`)].join('\n')
+    );
 
-      if (general.topDuplicateUser && general.topDuplicateUser.duplicatesCount > 0) {
-        text += `, причём у одного автора <b>${
-          general.topDuplicateUser.duplicatesPercentage
-        }%</b> ${general.topDuplicateUser.duplicatesPercentage === 1 ? 'был' : 'были'} дубликатами`;
+    // Раздел «Обращения и модерация»
+    const moderationLines: string[] = [];
+
+    if (general.textMessagesToAdmin > 0) {
+      let line = `Админу написали <b>${general.textMessagesToAdmin}</b> ${YearResultsFormatter.getTimesWord(
+        general.textMessagesToAdmin
+      )}`;
+
+      if (general.adminRepliedToMessages > 0) {
+        line += `, на <b>${general.adminRepliedToMessages}</b> ${
+          general.adminRepliedToMessages === 1
+            ? 'обращение'
+            : YearResultsFormatter.getAppealWord(general.adminRepliedToMessages)
+        } админ дал ответ (<b>${general.adminReplyPercentage}%</b>)`;
       }
-      text += `.`;
+      moderationLines.push(`${line}.`);
     }
 
-    // Общее количество через модерацию (перед временными метриками)
     if (general.totalModeratedMessages > 0) {
-      text += `\n\nЧерез модерацию прошло <b>${
-        general.totalModeratedMessages
-      }</b> ${YearResultsFormatter.getPostsWord(
-        general.totalModeratedMessages
-      )} — ваших обращений, предложенных постов и постов обсерватории.`;
+      moderationLines.push(
+        `Через модерацию прошло <b>${general.totalModeratedMessages}</b> ${YearResultsFormatter.getPostsWord(
+          general.totalModeratedMessages
+        )} — ваши обращения, предложенные посты и посты обсерватории.`
+      );
     }
 
-    // Добавляем статистику по времени модерации и публикации
-    if (
-      general.averageTimeToModeration !== undefined ||
-      general.averageTimeFromModerationToPublication !== undefined
-    ) {
-      text += `\n\n`;
-
-      if (general.averageTimeToModeration !== undefined) {
-        const minutes = general.averageTimeToModeration;
-        if (minutes < 60) {
-          text += `В среднем админ принимал решение публиковать или нет за <b>${minutes}</b> ${YearResultsFormatter.getMinutesWord(
+    if (general.averageTimeToModeration !== undefined) {
+      const minutes = general.averageTimeToModeration;
+      if (minutes < 60) {
+        moderationLines.push(
+          `Админ в среднем принимал решение за <b>${minutes}</b> ${YearResultsFormatter.getMinutesWord(
             minutes
-          )}. `;
-        } else {
-          const hours = Math.round(minutes / 60);
-          text += `В среднем админ принимал решение публиковать или нет за <b>${hours}</b> ${YearResultsFormatter.getHoursWord(
+          )}.`
+        );
+      } else {
+        const hours = Math.round(minutes / 60);
+        moderationLines.push(
+          `Админ в среднем принимал решение за <b>${hours}</b> ${YearResultsFormatter.getHoursWord(
             hours
-          )}. `;
-        }
-      }
-
-      if (general.averageTimeFromModerationToPublication !== undefined) {
-        const hours = general.averageTimeFromModerationToPublication;
-        if (hours < 24) {
-          text += `От момента принятия решения до публикации в среднем проходило <b>${hours}</b> ${YearResultsFormatter.getHoursWord(
-            hours
-          )}.`;
-        } else {
-          const days = Math.floor(hours / 24);
-          const remainingHours = hours % 24;
-          text += `От момента принятия решения до публикации в среднем проходило <b>${days}</b> ${YearResultsFormatter.getDaysWord(
-            days
-          )}`;
-          if (remainingHours > 0) {
-            text += ` и <b>${remainingHours}</b> ${YearResultsFormatter.getHoursWord(remainingHours)}`;
-          }
-          text += `.`;
-        }
-      }
-
-      // Самая длинная очередь
-      if (general.longestQueueDate && general.longestQueueLength) {
-        const queueDate = format(new Date(general.longestQueueDate), 'd MMMM', { locale: ru });
-        text += ` Самая длинная очередь на публикацию была <b>${queueDate}</b> — <b>${
-          general.longestQueueLength
-        }</b> ${YearResultsFormatter.getPostsWord(general.longestQueueLength)} ${
-          general.longestQueueLength === 1 ? 'ожидал' : 'ожидали'
-        } своей очереди.`;
+          )}.`
+        );
       }
     }
 
-    // Добавляем обезличенные данные о лидерах
-    if (users.length > 0) {
-      text += `\n`;
+    if (general.averageTimeFromModerationToPublication !== undefined) {
+      const hours = general.averageTimeFromModerationToPublication;
+      if (hours < 24) {
+        moderationLines.push(
+          `От решения до публикации в среднем проходило <b>${hours}</b> ${YearResultsFormatter.getHoursWord(
+            hours
+          )}.`
+        );
+      } else {
+        const days = Math.floor(hours / 24);
+        const remainingHours = hours % 24;
+        let line = `От решения до публикации в среднем проходило <b>${days}</b> ${YearResultsFormatter.getDaysWord(
+          days
+        )}`;
+        if (remainingHours > 0) {
+          line += ` и <b>${remainingHours}</b> ${YearResultsFormatter.getHoursWord(remainingHours)}`;
+        }
+        moderationLines.push(`${line}.`);
+      }
+    }
 
+    // Самая длинная очередь
+    if (general.longestQueueDate && general.longestQueueLength) {
+      const queueDate = format(new Date(general.longestQueueDate), 'd MMMM', { locale: ru });
+      moderationLines.push(
+        `Самая длинная очередь была <b>${queueDate}</b> — <b>${general.longestQueueLength}</b> ${YearResultsFormatter.getPostsWord(
+          general.longestQueueLength
+        )} ${general.longestQueueLength === 1 ? 'ожидал' : 'ожидали'} своей очереди.`
+      );
+    }
+
+    if (moderationLines.length > 0) {
+      sections.push(
+        [`<b>Обращения и модерация</b>`, ...moderationLines.map((line) => `• ${line}`)].join(
+          '\n'
+        )
+      );
+    }
+
+    // Обезличенные данные о лидерах
+    const leaderLines: string[] = [];
+    if (users.length > 0) {
       // Лидер по публикациям
       const topPublisher = users.reduce((max, user) =>
         user.totalPublished > max.totalPublished ? user : max
       );
       if (topPublisher.totalPublished > 0) {
-        text += `\n\nСреди нас есть настоящий мемный мастер — <b>${
-          topPublisher.totalPublished
-        }</b> ${YearResultsFormatter.getPostsWord(topPublisher.totalPublished)} от одного автора ${
-          topPublisher.totalPublished === 1 ? 'был опубликован' : 'были опубликованы'
-        }!`;
+        leaderLines.push(
+          `Есть настоящий мемный мастер — <b>${
+            topPublisher.totalPublished
+          }</b> ${YearResultsFormatter.getPostsWord(topPublisher.totalPublished)} от одного автора ${
+            topPublisher.totalPublished === 1 ? 'был опубликован' : 'были опубликованы'
+          }!`
+        );
       }
 
       // Лидер по кринжу
@@ -258,11 +284,13 @@ export class YearResultsFormatter {
         user.totalCringe > max.totalCringe ? user : max
       );
       if (topCringe.totalCringe > 0) {
-        text += `\n\nЕсть и настоящий кринж-кинг — <b>${
-          topCringe.totalCringe
-        }</b> ${YearResultsFormatter.getPostsWord(topCringe.totalCringe)} от одного автора ${
-          topCringe.totalCringe === 1 ? 'попал' : 'попали'
-        } в кринж.`;
+        leaderLines.push(
+          `Есть настоящий кринж-кинг — <b>${
+            topCringe.totalCringe
+          }</b> ${YearResultsFormatter.getPostsWord(topCringe.totalCringe)} от одного автора ${
+            topCringe.totalCringe === 1 ? 'попал' : 'попали'
+          } в кринж.`
+        );
       }
 
       // Автор в синергии (лучшее соотношение публикаций к предложенным)
@@ -275,11 +303,13 @@ export class YearResultsFormatter {
         .sort((a, b) => b.ratio - a.ratio)[0];
 
       if (synergy && synergy.ratio >= 70) {
-        text += `\n\nЕсть автор, который попал в настоящую синергию с каналом — <b>${Math.round(
-          synergy.ratio
-        )}%</b> его ${YearResultsFormatter.getPostsWord(synergy.user.totalProposed)} ${
-          synergy.user.totalProposed === 1 ? 'попадает' : 'попадают'
-        } в публикацию!`;
+        leaderLines.push(
+          `Есть автор, который попал в настоящую синергию с каналом — <b>${Math.round(
+            synergy.ratio
+          )}%</b> его ${YearResultsFormatter.getPostsWord(synergy.user.totalProposed)} ${
+            synergy.user.totalProposed === 1 ? 'попадает' : 'попадают'
+          } в публикацию!`
+        );
       }
 
       // Самый упорный (наихудшее соотношение публикаций к предложенным)
@@ -292,23 +322,34 @@ export class YearResultsFormatter {
         .sort((a, b) => a.ratio - b.ratio)[0];
 
       if (persistent && persistent.ratio < 50) {
-        text += `\n\nЕсть очень упорный подписчик — только <b>${Math.round(
-          persistent.ratio
-        )}%</b> его ${YearResultsFormatter.getPostsWord(persistent.user.totalProposed)} ${
-          persistent.user.totalPublished === 1 ? 'публикуется' : 'публикуются'
-        }, но он не сдаётся и продолжает!`;
+        leaderLines.push(
+          `Есть очень упорный подписчик — только <b>${Math.round(
+            persistent.ratio
+          )}%</b> его ${YearResultsFormatter.getPostsWord(persistent.user.totalProposed)} ${
+            persistent.user.totalPublished === 1 ? 'публикуется' : 'публикуются'
+          }, но он не сдаётся и продолжает!`
+        );
       }
 
       // Информация о персональных итогах
-      text += `\n\n<b>${users.length}</b> ${
-        users.length === 1 ? 'человеку были' : 'людям были'
-      } отправлены персональные итоги года через бота`;
+      leaderLines.push(
+        `<b>${users.length}</b> ${
+          users.length === 1 ? 'человеку были' : 'людям были'
+        } отправлены персональные итоги года через бота.`
+      );
     }
 
-    text += `\n\nСпасибо вам, что провели этот год с мемами! Без вас этот год был бы гораздо хуже ❤️\n\n`;
-    text += `#итоги_года`;
+    if (leaderLines.length > 0) {
+      sections.push(
+        [`<b>Герои года</b>`, ...leaderLines.map((line) => `• ${line}`)].join('\n')
+      );
+    }
 
-    return text;
+    sections.push(
+      'Спасибо вам, что провели этот год с мемами! Без вас этот год был бы гораздо хуже'
+    );
+
+    return `${sections.join('\n\n')}\n\n#итоги_года`;
   }
 
   /**
@@ -318,7 +359,7 @@ export class YearResultsFormatter {
    * @returns HTML-текст предпросмотра
    */
   public formatPreviewMessage(preview: YearResultsPreview): string {
-    let text = `📊 <b>Предпросмотр итогов ${preview.general.year} года</b>\n\n`;
+    let text = `<b>Предпросмотр итогов ${preview.general.year} года</b>\n\n`;
 
     text += `<b>Общая статистика:</b>\n`;
     text += `• Всего постов: ${preview.general.totalMemes}\n`;
@@ -347,8 +388,8 @@ export class YearResultsFormatter {
    * @returns HTML-текст с деталями
    */
   public formatUserDetailMessage(user: UserYearStatistics, year: number): string {
-    let text = `👤 <b>${this.formatUserName(user)}</b>\n\n`;
-    text += `📊 <b>Статистика за ${year} год:</b>\n`;
+    let text = `<b>${this.formatUserName(user)}</b>\n\n`;
+    text += `<b>Статистика за ${year} год:</b>\n`;
     text += `• Предложено постов: ${user.totalProposed}\n`;
     text += `• Опубликовано: ${user.totalPublished}\n`;
     text += `• Отклонено: ${user.totalRejected}\n`;
@@ -371,6 +412,12 @@ export class YearResultsFormatter {
   /**
    * Форматирует персональное сообщение для пользователя.
    *
+   * Сообщение собирается короткими разделами и пунктами, без длинных
+   * «простыней». Все ветки (первый пост, кринж, одобрение, скорость, дубликаты)
+   * сохранены. Это детерминированный шаблон и запасной вариант: AI-нарратор
+   * персональных сообщений и кэширование готового AI-текста живут в
+   * `YearResultsService` (`formatPersonalMessageWithAi`).
+   *
    * @param user персональная статистика
    * @param year отчётный год
    * @param _percentile процентиль (не используется в тексте)
@@ -385,113 +432,149 @@ export class YearResultsFormatter {
     _totalUsers: number,
     now: Date
   ): string {
-    let text = `<b>Твои итоги ${year} года 🎉</b>\n\n`;
+    const sections: string[] = [`<b>Твои итоги ${year} года</b>`];
+
+    // Раздел «Твоя активность»
+    const activityLines: string[] = [];
 
     // Проверяем что дата валидна
     if (user.firstProposalDate && !isNaN(new Date(user.firstProposalDate).getTime())) {
       const firstDate = format(new Date(user.firstProposalDate), 'd MMMM', { locale: ru });
       const daysFromStart = differenceInDays(now, new Date(user.firstProposalDate));
 
-      text += `Первый пост ты предложил ${firstDate}. С тех пор прошло ${daysFromStart} ${YearResultsFormatter.getDaysWord(
-        daysFromStart
-      )}, и за это время ты предложил <b>${user.totalProposed}</b> ${YearResultsFormatter.getPostsWord(
-        user.totalProposed
-      )}. `;
+      activityLines.push(`Первый пост ты предложил <b>${firstDate}</b>.`);
+      activityLines.push(
+        `С тех пор прошло <b>${daysFromStart}</b> ${YearResultsFormatter.getDaysWord(
+          daysFromStart
+        )} — за это время ты предложил <b>${user.totalProposed}</b> ${YearResultsFormatter.getPostsWord(
+          user.totalProposed
+        )}.`
+      );
     } else {
-      text += `За этот год ты предложил <b>${user.totalProposed}</b> ${YearResultsFormatter.getPostsWord(
-        user.totalProposed
-      )}. `;
+      activityLines.push(
+        `За этот год ты предложил <b>${user.totalProposed}</b> ${YearResultsFormatter.getPostsWord(
+          user.totalProposed
+        )}.`
+      );
     }
 
-    text += `Из них <b>${user.totalPublished}</b> ${YearResultsFormatter.getPostsWord(user.totalPublished)} ${
-      user.totalPublished === 1 ? 'был опубликован' : 'были опубликованы'
-    }. `;
+    activityLines.push(
+      `Из них <b>${user.totalPublished}</b> ${YearResultsFormatter.getPostsWord(
+        user.totalPublished
+      )} ${user.totalPublished === 1 ? 'был опубликован' : 'были опубликованы'}.`
+    );
 
     // Добавляем информацию о кринже, если есть
     if (user.totalCringe > 0) {
-      text += `<b>${user.totalCringe}</b> ${YearResultsFormatter.getPostsWord(user.totalCringe)} ${
-        user.totalCringe === 1 ? 'попал' : 'попали'
-      } в кринж. `;
+      activityLines.push(
+        `<b>${user.totalCringe}</b> ${YearResultsFormatter.getPostsWord(user.totalCringe)} ${
+          user.totalCringe === 1 ? 'попал' : 'попали'
+        } в кринж.`
+      );
     }
 
     if (user.activeDays > 0) {
-      text += `<b>${user.activeDays}</b> ${YearResultsFormatter.getDaysWord(
-        user.activeDays
-      )} в году ты присылал посты`;
+      activityLines.push(
+        `Ты присылал посты <b>${user.activeDays}</b> ${YearResultsFormatter.getDaysWord(
+          user.activeDays
+        )}.`
+      );
 
       if (user.longestStreak > 1) {
-        text += `, а твоя самая длинная серия составила <b>${
-          user.longestStreak
-        }</b> ${YearResultsFormatter.getDaysWord(user.longestStreak)} подряд`;
+        activityLines.push(
+          `Самая длинная серия — <b>${user.longestStreak}</b> ${YearResultsFormatter.getDaysWord(
+            user.longestStreak
+          )} подряд.`
+        );
       }
-
-      text += `. `;
     }
 
-    // Добавляем информацию о самом продуктивном дне
+    // Самый продуктивный день
     if (user.mostProductiveDay && user.mostProductiveDayCount && user.mostProductiveDayCount > 1) {
       const productiveDate = format(new Date(user.mostProductiveDay), 'd MMMM', { locale: ru });
-      text += `В этот день (${productiveDate}) ты был на настоящей мемной волне и предложил <b>${
-        user.mostProductiveDayCount
-      }</b> ${YearResultsFormatter.getPostsWord(user.mostProductiveDayCount)}. `;
+      activityLines.push(
+        `Самый продуктивный день — <b>${productiveDate}</b>: ты предложил <b>${user.mostProductiveDayCount}</b> ${YearResultsFormatter.getPostsWord(
+          user.mostProductiveDayCount
+        )}.`
+      );
     }
 
-    // Добавляем процент одобрения (только если > 0)
+    sections.push(
+      [`<b>Твоя активность</b>`, ...activityLines.map((line) => `• ${line}`)].join('\n')
+    );
+
+    // Раздел «Твои результаты»
+    const resultLines: string[] = [];
+
+    // Процент одобрения (только если > 0)
     if (user.approvalRate !== undefined && user.approvalRate > 0) {
-      text += `\n\nТвой процент одобрения составил <b>${user.approvalRate}%</b>`;
+      let line = `Процент одобрения — <b>${user.approvalRate}%</b>`;
       if (user.approvalRate >= 70) {
-        text += ` — отличный результат!`;
+        line += ` — отличный результат!`;
       } else if (user.approvalRate >= 50) {
-        text += ` — неплохо!`;
+        line += ` — неплохо!`;
       } else {
-        text += `, но не расстраивайся — главное участие!`;
+        line += `, но не расстраивайся — главное участие!`;
       }
-      text += ` `;
+      resultLines.push(line);
     }
 
-    // Добавляем среднее время до публикации
+    // Среднее время до публикации
     if (user.averageTimeToPublication !== undefined && user.averageTimeToPublication > 0) {
       const hours = user.averageTimeToPublication;
       if (hours < 24) {
-        text += `В среднем твои посты публиковались через <b>${Math.round(
-          hours
-        )}</b> ${YearResultsFormatter.getHoursWord(Math.round(hours))}. `;
+        const roundedHours = Math.round(hours);
+        resultLines.push(
+          `В среднем твои посты публиковались через <b>${roundedHours}</b> ${YearResultsFormatter.getHoursWord(
+            roundedHours
+          )}.`
+        );
       } else {
         const days = Math.round(hours / 24);
-        text += `В среднем твои посты публиковались через <b>${days}</b> ${YearResultsFormatter.getDaysWord(
-          days
-        )}. `;
+        resultLines.push(
+          `В среднем твои посты публиковались через <b>${days}</b> ${YearResultsFormatter.getDaysWord(
+            days
+          )}.`
+        );
       }
     }
 
-    // Добавляем время суток
+    // Время суток
     if (user.mostActiveTimeOfDay) {
-      text += `Чаще всего ты предлагал посты <b>${user.mostActiveTimeOfDay}</b>. `;
+      resultLines.push(`Чаще всего ты предлагал посты <b>${user.mostActiveTimeOfDay}</b>.`);
     }
 
-    // Добавляем информацию о дубликатах
+    // Дубликаты
     if (user.duplicatesCount !== undefined && user.duplicatesCount > 0) {
       const showPercentage = user.duplicatesPercentage && user.duplicatesPercentage >= 1;
 
-      text += `\n\nУ тебя было <b>${user.duplicatesCount}</b> ${YearResultsFormatter.getPostsWord(
+      let line = `У тебя было <b>${user.duplicatesCount}</b> ${YearResultsFormatter.getPostsWord(
         user.duplicatesCount
-      )}-${user.duplicatesCount === 1 ? 'дубликат' : 'дубликатов'}`;
+      )}-${YearResultsFormatter.getDuplicatesWord(user.duplicatesCount)}`;
 
       if (showPercentage) {
-        text += ` (<b>${user.duplicatesPercentage}%</b>)`;
+        line += ` (<b>${user.duplicatesPercentage}%</b>)`;
       }
 
       if (user.duplicatesPercentage && user.duplicatesPercentage < 10) {
-        text += ` — ты хорошо следишь за уникальностью контента!`;
+        line += ` — ты хорошо следишь за уникальностью контента!`;
       } else if (user.duplicatesPercentage && user.duplicatesPercentage >= 50) {
-        text += ` — стоит проверять посты перед отправкой.`;
+        line += ` — стоит проверять посты перед отправкой.`;
+      } else {
+        line += `.`;
       }
-      text += ` `;
+      resultLines.push(line);
     }
 
-    text += `\n\nСпасибо, что был со мной в этом году 🙏`;
+    if (resultLines.length > 0) {
+      sections.push(
+        [`<b>Твои результаты</b>`, ...resultLines.map((line) => `• ${line}`)].join('\n')
+      );
+    }
 
-    return text;
+    sections.push('Спасибо, что был со мной в этом году');
+
+    return sections.join('\n\n');
   }
 
   /**
@@ -572,5 +655,15 @@ export class YearResultsFormatter {
    */
   public static getAppealWord(count: number): string {
     return pluralizeRu(count, ['обращение', 'обращения', 'обращений']);
+  }
+
+  /**
+   * Возвращает правильное склонение слова "дубликат".
+   *
+   * @param count количество дубликатов
+   * @returns одна из форм слова
+   */
+  public static getDuplicatesWord(count: number): string {
+    return pluralizeRu(count, ['дубликат', 'дубликата', 'дубликатов']);
   }
 }

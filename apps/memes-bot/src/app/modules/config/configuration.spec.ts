@@ -31,6 +31,7 @@ describe('configuration', () => {
     'DEEPSEEK_VISION_MODEL',
     'DEEPSEEK_USE_PRO_MODEL',
     'DEEPSEEK_DAILY_REQUEST_LIMIT',
+    'YEAR_RESULTS_AI_ENABLED',
   ];
 
   const saved = { ...process.env };

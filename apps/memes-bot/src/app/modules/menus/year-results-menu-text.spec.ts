@@ -30,23 +30,23 @@ describe('YearResultsMenuText', () => {
   it('возвращает тексты статуса генерации', () => {
     expect(text.generating()).toBe('Генерирую итоги года...');
     expect(text.generalPreviewHeader()).toBe(
-      '<b>📊 Предпросмотр общей статистики для канала:</b>\n\n'
+      '<b>Предпросмотр общей статистики для канала:</b>\n\n'
     );
     expect(text.generationError()).toBe('Произошла ошибка при генерации итогов года');
     expect(text.publishHint()).toBe(
-      'Для публикации итогов используйте команду 📊 Итоги года → 🚀 Опубликовать'
+      'Для публикации итогов используйте: Итоги года → Опубликовать'
     );
   });
 
   it('personalListHeader подставляет количество', () => {
     expect(text.personalListHeader(3)).toBe(
-      '<b>📨 Персональные сообщения (3):</b>\n\nИспользуйте кнопки для навигации'
+      '<b>Персональные сообщения (3):</b>\n\nИспользуйте кнопки для навигации'
     );
   });
 
   it('userPreviewText подставляет имя и сообщение', () => {
     expect(text.userPreviewText({ username: 'alpha' }, 'PERSONAL')).toBe(
-      '<b>📨 Предпросмотр сообщения для @alpha:</b>\n\nPERSONAL'
+      '<b>Предпросмотр сообщения для @alpha:</b>\n\nPERSONAL'
     );
   });
 
@@ -55,21 +55,21 @@ describe('YearResultsMenuText', () => {
       expect(text.navigation(0, 3)).toEqual({
         previous: undefined,
         counter: '1/3',
-        next: 'Следующий ➡️',
+        next: 'Следующий ›',
       });
     });
 
     it('в середине: обе кнопки', () => {
       expect(text.navigation(1, 3)).toEqual({
-        previous: '⬅️ Предыдущий',
+        previous: '‹ Предыдущий',
         counter: '2/3',
-        next: 'Следующий ➡️',
+        next: 'Следующий ›',
       });
     });
 
     it('последний: без кнопки «вперёд»', () => {
       expect(text.navigation(2, 3)).toEqual({
-        previous: '⬅️ Предыдущий',
+        previous: '‹ Предыдущий',
         counter: '3/3',
         next: undefined,
       });
@@ -86,9 +86,33 @@ describe('YearResultsMenuText', () => {
 
   it('возвращает тексты статуса публикации', () => {
     expect(text.publishing()).toBe('Публикую итоги года...');
-    expect(text.generalPublished()).toBe('✅ Общая статистика опубликована в канал');
-    expect(text.personalPublished()).toBe('✅ Персональная статистика отправлена пользователям');
-    expect(text.published()).toBe('🎉 Итоги года успешно опубликованы!');
+    expect(text.generalPublished()).toBe('Общая статистика опубликована в канал');
+    expect(text.personalPublished()).toBe('Персональная статистика отправлена пользователям');
+    expect(text.published()).toBe('Итоги года успешно опубликованы!');
     expect(text.publishError()).toBe('Произошла ошибка при публикации итогов года');
+  });
+
+  it('тексты меню итогов года не содержат эмодзи', () => {
+    const EMOJI = new RegExp('(?:\\p{Extended_Pictographic}|\\uFE0E|\\uFE0F|\\u200D|\\u20E3)', 'u');
+    const navigation = text.navigation(1, 3);
+    const strings = [
+      text.generating(),
+      text.generalPreviewHeader(),
+      text.personalListHeader(2),
+      text.userPreviewText({ username: 'alpha' }, 'PERSONAL'),
+      text.publishHint(),
+      text.generationError(),
+      navigation.previous!,
+      navigation.counter,
+      navigation.next!,
+      text.publishing(),
+      text.generalPublished(),
+      text.personalPublished(),
+      text.published(),
+      text.publishError(),
+    ];
+    for (const value of strings) {
+      expect(EMOJI.test(value)).toBe(false);
+    }
   });
 });

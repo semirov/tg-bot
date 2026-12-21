@@ -128,6 +128,48 @@ describe('BaseConfigService', () => {
     });
   });
 
+  describe('yearResultsAiEnabled', () => {
+    it('по умолчанию включён', () => {
+      expect(getter(new BaseConfigService(makeConfig({})), 'yearResultsAiEnabled')).toBe(true);
+    });
+
+    it('выключается только строкой "false" (регистр не важен), пустая строка — дефолт', () => {
+      expect(
+        getter(
+          new BaseConfigService(makeConfig({ YEAR_RESULTS_AI_ENABLED: 'false' })),
+          'yearResultsAiEnabled'
+        )
+      ).toBe(false);
+      expect(
+        getter(
+          new BaseConfigService(makeConfig({ YEAR_RESULTS_AI_ENABLED: 'FALSE' })),
+          'yearResultsAiEnabled'
+        )
+      ).toBe(false);
+      expect(
+        getter(
+          new BaseConfigService(makeConfig({ YEAR_RESULTS_AI_ENABLED: '  False  ' })),
+          'yearResultsAiEnabled'
+        )
+      ).toBe(false);
+      expect(
+        getter(
+          new BaseConfigService(makeConfig({ YEAR_RESULTS_AI_ENABLED: 'true' })),
+          'yearResultsAiEnabled'
+        )
+      ).toBe(true);
+      expect(
+        getter(new BaseConfigService(makeConfig({ YEAR_RESULTS_AI_ENABLED: '' })), 'yearResultsAiEnabled')
+      ).toBe(true);
+      expect(
+        getter(
+          new BaseConfigService(makeConfig({ YEAR_RESULTS_AI_ENABLED: null })),
+          'yearResultsAiEnabled'
+        )
+      ).toBe(true);
+    });
+  });
+
   describe('parserEnabled', () => {
     it('по умолчанию включён', () => {
       expect(getter(new BaseConfigService(makeConfig({})), 'parserEnabled')).toBe(true);
